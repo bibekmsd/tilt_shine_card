@@ -60,7 +60,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const ExampleApp());
-    final open = find.widgetWithText(TextButton, 'Open in playground');
+    // By text: on older Flutter, TextButton.icon builds a private subclass.
+    final open = find.text('Open in playground');
     // Four designs are not in the playground yet.
     expect(open, findsNWidgets(4));
 
