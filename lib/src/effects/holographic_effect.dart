@@ -83,8 +83,8 @@ class HolographicEffect extends ShineEffect {
     shader
       ..setFloat(i++, bounds.width)
       ..setFloat(i++, bounds.height)
-      ..setFloat(i++, frame.tilt.dx)
-      ..setFloat(i++, frame.tilt.dy)
+      ..setFloat(i++, frame.light.dx)
+      ..setFloat(i++, frame.light.dy)
       ..setFloat(i++, opacity)
       ..setFloat(i++, config.stripeWidth);
     for (var c = 0; c < 4; c++) {
@@ -111,7 +111,7 @@ class HolographicEffect extends ShineEffect {
       base.first.withValues(alpha: opacity),
     ];
     final w = config.stripeWidth * 2;
-    final shift = Offset(frame.tilt.dx * 0.9, frame.tilt.dy * 0.6);
+    final shift = Offset(frame.light.dx * 0.9, frame.light.dy * 0.6);
     return LinearGradient(
       begin: Alignment(-1 + shift.dx, -1 + shift.dy),
       end: Alignment(-1 + shift.dx + w, -1 + shift.dy + w * 0.75),

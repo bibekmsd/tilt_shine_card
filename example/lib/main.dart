@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tilt_shine_card/tilt_shine_card.dart';
 
-import 'cards.dart';
+import 'designs.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -23,23 +23,82 @@ class ExampleApp extends StatelessWidget {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _scroll = ScrollController();
+  int _selected = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) => setState(() => _selected = index);
+
+  void _openInPlayground(int index) {
+    _select(index);
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('tilt_shine_card')),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-        children: const [
-          _SectionTitle('Playground'),
-          Playground(),
-          SizedBox(height: 32),
-          _SectionTitle('Gallery'),
-          Gallery(),
+        children: [
+          const _SectionTitle('Playground'),
+          Playground(design: cardDesigns[_selected]),
+          const SizedBox(height: 16),
+          _DesignPicker(selected: _selected, onSelected: _select),
+          const SizedBox(height: 32),
+          const _SectionTitle('Gallery'),
+          Gallery(selected: _selected, onOpen: _openInPlayground),
         ],
       ),
+    );
+  }
+}
+
+/// Chips for choosing which design the playground shows.
+class _DesignPicker extends StatelessWidget {
+  const _DesignPicker({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Card', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < cardDesigns.length; i++)
+              ChoiceChip(
+                label: Text(cardDesigns[i].name),
+                selected: i == selected,
+                onSelected: (_) => onSelected(i),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -58,7 +117,10 @@ class _SectionTitle extends StatelessWidget {
 
 /// One card driven by sliders, like the web prototype.
 class Playground extends StatefulWidget {
-  const Playground({super.key});
+  const Playground({super.key, required this.design});
+
+  /// The card shown. Changing it applies the design's recommended shine.
+  final CardDesign design;
 
   @override
   State<Playground> createState() => _PlaygroundState();
@@ -66,14 +128,32 @@ class Playground extends StatefulWidget {
 
 class _PlaygroundState extends State<Playground> {
   final _controller = TiltShineController();
-  ShineType _type = ShineType.holographic;
-  double _intensity = 0.4;
+  late ShineType _type;
+  late double _intensity;
 
   @override
   void initState() {
     super.initState();
+    _applyDesignDefaults();
     // Rebuild the sliders whenever the card moves.
     _controller.addListener(_onTilt);
+  }
+
+  @override
+  void didUpdateWidget(Playground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.design != widget.design) {
+      _applyDesignDefaults();
+      _controller
+        ..unfreeze(reset: false)
+        ..reset()
+        ..showFront();
+    }
+  }
+
+  void _applyDesignDefaults() {
+    _type = widget.design.shine;
+    _intensity = widget.design.intensity;
   }
 
   void _onTilt() => setState(() {});
@@ -86,12 +166,8 @@ class _PlaygroundState extends State<Playground> {
     super.dispose();
   }
 
-  ShineConfig get _shine => ShineConfig(
-    type: _type,
-    intensity: _intensity,
-    colors: _type == ShineType.metallic ? ShineConfig.goldColors : null,
-    alwaysVisible: _type != ShineType.glare,
-  );
+  ShineConfig get _shine =>
+      widget.design.shineConfig(type: _type, intensity: _intensity);
 
   Future<void> _export() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -119,26 +195,43 @@ class _PlaygroundState extends State<Playground> {
   @override
   Widget build(BuildContext context) {
     final angles = _controller.angles;
-    final card = Center(
-      child: SizedBox(
-        width: 260,
-        height: 360,
-        child: TiltShineCard(
-          controller: _controller,
-          tilt: const TiltConfig(maxAngle: 20),
-          shine: _shine,
-          shadow: const ShadowConfig(),
-          borderRadius: BorderRadius.circular(24),
-          child: const CollectibleCard(),
+    final design = widget.design;
+    final maxAngle = design.maxAngle;
+    final card = Column(
+      children: [
+        Center(
+          child: SizedBox(
+            width: 260,
+            height: 360,
+            child: TiltShineCard(
+              controller: _controller,
+              tilt: TiltConfig(maxAngle: design.maxAngle),
+              shine: _shine,
+              shadow: const ShadowConfig(),
+              borderRadius: BorderRadius.circular(design.radius),
+              spin: const SpinConfig(),
+              back: design.back,
+              child: design.front,
+            ),
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        Text(
+          '${design.name} · ${design.description}\n'
+          'Swipe sideways to spin · ${_controller.showsBack ? 'back' : 'front'}',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
 
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<ShineType>(
+          showSelectedIcon: false,
           segments: const [
+            ButtonSegment(value: ShineType.none, label: Text('None')),
             ButtonSegment(value: ShineType.glare, label: Text('Glare')),
             ButtonSegment(value: ShineType.metallic, label: Text('Metal')),
             ButtonSegment(value: ShineType.holographic, label: Text('Holo')),
@@ -151,8 +244,8 @@ class _PlaygroundState extends State<Playground> {
           label: 'Rotation X',
           value: angles.x,
           display: '${angles.x.round()}°',
-          min: -20,
-          max: 20,
+          min: -maxAngle,
+          max: maxAngle,
           onChanged: (v) =>
               _controller.setAngles(x: v, y: angles.y, animate: false),
         ),
@@ -160,8 +253,8 @@ class _PlaygroundState extends State<Playground> {
           label: 'Rotation Y',
           value: angles.y,
           display: '${angles.y.round()}°',
-          min: -20,
-          max: 20,
+          min: -maxAngle,
+          max: maxAngle,
           onChanged: (v) =>
               _controller.setAngles(x: angles.x, y: v, animate: false),
         ),
@@ -182,6 +275,11 @@ class _PlaygroundState extends State<Playground> {
               onPressed: () => _controller.reset(),
               icon: const Icon(Icons.restart_alt),
               label: const Text('Reset card'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _controller.flip(),
+              icon: const Icon(Icons.flip),
+              label: const Text('Flip'),
             ),
             FilterChip(
               label: const Text('Freeze'),
@@ -252,72 +350,78 @@ class _LabeledSlider extends StatelessWidget {
   }
 }
 
-/// A grid of card styles.
+/// Every design, each with its recommended settings.
 class Gallery extends StatelessWidget {
-  const Gallery({super.key});
+  const Gallery({super.key, required this.selected, required this.onOpen});
+
+  /// Index of the design currently in the playground.
+  final int selected;
+
+  /// Called with a design's index to show it in the playground.
+  final ValueChanged<int> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final items = <(String, Widget)>[
-      (
-        'TiltCard (simple)',
-        TiltCard(
-          maxTilt: 0.35,
-          shineIntensity: 0.5,
-          borderRadius: 24,
-          child: const PremiumCard(),
-        ),
-      ),
-      (
-        'Gold metallic',
-        TiltShineCard(
-          shine: const ShineConfig.gold(),
-          shadow: const ShadowConfig(),
-          borderRadius: BorderRadius.circular(18),
-          child: const MembershipCard(),
-        ),
-      ),
-      (
-        'Holographic shader',
-        TiltShineCard(
-          shine: const ShineConfig.holographic(intensity: 0.6),
-          shadow: const ShadowConfig(),
-          child: const CollectibleCard(),
-        ),
-      ),
-      (
-        'Parallax layers',
-        TiltShineCard(
-          tilt: const TiltConfig(maxAngle: 14),
-          shine: ShineConfig.glare(intensity: 0.25),
-          shadow: const ShadowConfig(),
-          child: const ParallaxCard(),
-        ),
-      ),
-      (
-        'Selective shine',
-        TiltShineCard(
-          shine: ShineConfig.none,
-          shadow: const ShadowConfig(),
-          child: const SelectiveShineCard(),
-        ),
-      ),
-    ];
-
+    final theme = Theme.of(context);
     return Wrap(
       spacing: 32,
       runSpacing: 40,
       alignment: WrapAlignment.center,
       children: [
-        for (final (label, card) in items)
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: 240, height: 340, child: card),
-              const SizedBox(height: 12),
-              Text(label),
-            ],
+        for (var i = 0; i < cardDesigns.length; i++)
+          _GalleryItem(
+            design: cardDesigns[i],
+            inPlayground: i == selected,
+            onOpen: () => onOpen(i),
+            theme: theme,
           ),
+      ],
+    );
+  }
+}
+
+class _GalleryItem extends StatelessWidget {
+  const _GalleryItem({
+    required this.design,
+    required this.inPlayground,
+    required this.onOpen,
+    required this.theme,
+  });
+
+  final CardDesign design;
+  final bool inPlayground;
+  final VoidCallback onOpen;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 240,
+          height: 340,
+          child: TiltShineCard(
+            tilt: TiltConfig(maxAngle: design.maxAngle),
+            shine: design.shineConfig(),
+            shadow: const ShadowConfig(),
+            borderRadius: BorderRadius.circular(design.radius),
+            spin: const SpinConfig(),
+            back: design.back,
+            child: design.front,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(design.name, style: theme.textTheme.titleSmall),
+        Text(design.description, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 4),
+        inPlayground
+            ? const TextButton(onPressed: null, child: Text('In playground'))
+            : TextButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Icons.open_in_full, size: 18),
+                label: const Text('Open in playground'),
+              ),
       ],
     );
   }

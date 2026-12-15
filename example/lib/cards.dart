@@ -394,3 +394,129 @@ class SelectiveShineCard extends StatelessWidget {
     );
   }
 }
+
+/// The back of the collectible card, shown when it is spun around.
+class CardBack extends StatelessWidget {
+  const CardBack({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          colors: [Color(0xFF3B2A8C), Color(0xFF150F3A)],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(painter: _BackPatternPainter()),
+          Center(
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFFFE082), width: 3),
+                color: const Color(0xFF221A4D),
+              ),
+              child: const Icon(
+                Icons.auto_awesome,
+                size: 56,
+                color: Color(0xFFFFE082),
+              ),
+            ),
+          ),
+          const Align(
+            alignment: Alignment(0, 0.82),
+            child: Text(
+              'NEBULA  TCG',
+              style: TextStyle(
+                color: Color(0xFFFFE082),
+                letterSpacing: 4,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0x33FFE082)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        (Offset.zero & size).deflate(10),
+        const Radius.circular(12),
+      ),
+      paint,
+    );
+    final c = size.center(Offset.zero);
+    for (var r = 30.0; r < size.longestSide; r += 22) {
+      canvas.drawCircle(c, r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// The back of the membership card: a magnetic stripe and signature panel.
+class MembershipCardBack extends StatelessWidget {
+  const MembershipCardBack({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E1A12), Color(0xFF0D0D0D), Color(0xFF2B2B2B)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 28),
+          Container(height: 44, color: Colors.black),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(height: 34, color: const Color(0xFFEDE7D9)),
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  '731',
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Text(
+              'AURUM',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: Color(0xFFE6C35C),
+                letterSpacing: 6,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

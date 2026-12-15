@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../utils/tilt_math.dart';
@@ -10,6 +12,7 @@ class TiltFrame {
     this.tilt = Offset.zero,
     this.presence = 0,
     this.maxAngle = 0,
+    this.spin = 0,
   });
 
   /// A flat card that is not being interacted with.
@@ -26,6 +29,22 @@ class TiltFrame {
   /// The card's maximum angle in degrees.
   final double maxAngle;
 
+  /// How far the card has been spun around its vertical axis, in degrees.
+  /// Not wrapped: two full turns is 720.
+  final double spin;
+
+  /// Whether the back face is currently facing the viewer.
+  bool get showsBack => TiltMath.showsBack(spin);
+
+  /// Where light hits the card, combining [tilt] with the [spin], so
+  /// reflections sweep across the surface as the card turns. Each component
+  /// ranges from -1 to 1.
+  Offset get light {
+    if (spin == 0) return tilt;
+    final s = math.sin(spin * math.pi / 180);
+    return Offset((tilt.dx + s).clamp(-1.0, 1.0), tilt.dy);
+  }
+
   /// How far the card is from flat, from 0 to 1.
   double get strength => TiltMath.strength(tilt);
 
@@ -40,14 +59,16 @@ class TiltFrame {
       other is TiltFrame &&
       other.tilt == tilt &&
       other.presence == presence &&
-      other.maxAngle == maxAngle;
+      other.maxAngle == maxAngle &&
+      other.spin == spin;
 
   @override
-  int get hashCode => Object.hash(tilt, presence, maxAngle);
+  int get hashCode => Object.hash(tilt, presence, maxAngle, spin);
 
   @override
   String toString() =>
-      'TiltFrame(tilt: $tilt, presence: ${presence.toStringAsFixed(2)})';
+      'TiltFrame(tilt: $tilt, presence: ${presence.toStringAsFixed(2)}, '
+      'spin: ${spin.toStringAsFixed(1)})';
 }
 
 /// Exposes the enclosing card's [TiltFrame] to its descendants.

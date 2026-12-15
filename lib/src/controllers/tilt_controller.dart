@@ -27,6 +27,16 @@ abstract interface class TiltControllerHost {
     required Curve curve,
   });
 
+  /// Current spin around the vertical axis, in degrees.
+  double get currentSpin;
+
+  /// Animates the spin to [degrees].
+  void animateSpinTo(
+    double degrees, {
+    required Duration duration,
+    required Curve curve,
+  });
+
   /// Called when the controller is frozen or unfrozen.
   void handleFreezeChanged(bool frozen, {required bool reset});
 
@@ -63,6 +73,7 @@ class TiltShineController extends ChangeNotifier {
   TiltControllerHost? _host;
   Offset _tilt;
   bool _frozen = false;
+  double _spin = 0;
 
   /// Whether a card is currently using this controller.
   bool get isAttached => _host != null;
@@ -78,6 +89,13 @@ class TiltShineController extends ChangeNotifier {
   /// lifts the right edge).
   ({double x, double y}) get angles =>
       TiltMath.toAngles(tilt, _host?.maxAngle ?? 0);
+
+  /// How far the card is spun around its vertical axis, in degrees. Not
+  /// wrapped: after two full turns this is 720.
+  double get spin => _host?.currentSpin ?? _spin;
+
+  /// Whether the card's back face is facing the viewer.
+  bool get showsBack => TiltMath.showsBack(spin);
 
   /// Whether the card ignores touch and mouse input.
   bool get isFrozen => _frozen;
@@ -125,6 +143,59 @@ class TiltShineController extends ChangeNotifier {
       duration: duration,
       curve: curve,
     );
+  }
+
+  /// Spins the card to [degrees] around its vertical axis. `0` is the front,
+  /// `180` the back. Works with or without a [SpinConfig].
+  void spinTo(
+    double degrees, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 700),
+    Curve curve = Curves.easeInOutCubic,
+  }) {
+    final host = _host;
+    if (host == null) {
+      _spin = degrees;
+      notifyListeners();
+      return;
+    }
+    host.animateSpinTo(
+      degrees,
+      duration: animate ? duration : Duration.zero,
+      curve: curve,
+    );
+  }
+
+  /// Spins the card by [degrees] from where it is now. `360` is one full
+  /// turn.
+  void spinBy(
+    double degrees, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 700),
+    Curve curve = Curves.easeInOutCubic,
+  }) => spinTo(
+    TiltMath.nearestFace(spin) + degrees,
+    animate: animate,
+    duration: duration,
+    curve: curve,
+  );
+
+  /// Turns the card over: front to back, or back to front.
+  void flip({
+    Duration duration = const Duration(milliseconds: 700),
+    Curve curve = Curves.easeInOutCubic,
+  }) => spinBy(180, duration: duration, curve: curve);
+
+  /// Turns the card to its front by the shortest way.
+  void showFront({Duration duration = const Duration(milliseconds: 700)}) {
+    final turns = (spin / 360).roundToDouble();
+    spinTo(turns * 360, duration: duration);
+  }
+
+  /// Turns the card to its back by the shortest way.
+  void showBack({Duration duration = const Duration(milliseconds: 700)}) {
+    final turns = ((spin - 180) / 360).roundToDouble();
+    spinTo(turns * 360 + 180, duration: duration);
   }
 
   /// Animates the card back to flat.
@@ -193,6 +264,7 @@ class TiltShineController extends ChangeNotifier {
   void detach(TiltControllerHost host) {
     if (!identical(_host, host)) return;
     _tilt = host.currentTilt;
+    _spin = host.currentSpin;
     _host = null;
   }
 

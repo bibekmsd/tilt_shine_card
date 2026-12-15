@@ -92,6 +92,39 @@ The holographic effect uses a bundled fragment shader
 shaders are unavailable, or with `useShader: false`, it falls back to a
 gradient that uses all of your colours.
 
+## Swipe to spin
+
+Swipe sideways to spin the card around like a real card in your hand. It
+follows the finger, keeps spinning after a fast fling, and settles on its
+front or back. Add a `back` to show on the other side.
+
+```dart
+TiltShineCard(
+  spin: const SpinConfig(
+    sensitivity: 0.5,   // degrees per pixel dragged
+    momentum: 0.35,     // how far a fling carries it
+    snapToFace: true,   // settle on front/back; false = stop at any angle
+  ),
+  back: const MyCardBack(),
+  child: const MyCustomCard(),
+)
+```
+
+Without a `back`, the front is shown on both sides. Spinning claims only
+horizontal drags, so a card in a vertical `ListView` still scrolls. The shine
+sweeps across the surface as the card turns.
+
+From code:
+
+```dart
+controller.flip();        // front <-> back
+controller.spinBy(360);   // one full turn
+controller.showFront();   // shortest way back to the front
+controller.spinTo(180);
+controller.spin;          // current angle in degrees
+controller.showsBack;     // which face is visible
+```
+
 ## Parallax layers
 
 Layers inside the card can move by different amounts to create depth.
@@ -208,6 +241,7 @@ flutter run
 - [x] Metallic and holographic (shader) shine, selective shine masks
 - [x] Multi-layer parallax
 - [x] Programmatic rotation, freezing, PNG export with perspective
+- [x] Swipe to spin with momentum, two-sided cards
 - [ ] Built-in gyroscope support (as an optional companion package)
 - [ ] Animated GIF / video export
 - [ ] More shader effects (cosmos, galaxy foil, etched)

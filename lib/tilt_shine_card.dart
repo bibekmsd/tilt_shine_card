@@ -10,6 +10,7 @@ export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;
+export 'src/models/spin_config.dart' show SpinConfig;
 export 'src/models/tilt_config.dart' show TiltAxis, TiltConfig;
 export 'src/utils/tilt_math.dart' show TiltMath;
 export 'src/widgets/tilt_card.dart' show TiltCard;

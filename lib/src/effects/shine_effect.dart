@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 
 import '../models/shine_config.dart';
+import '../utils/tilt_math.dart';
 import '../widgets/tilt_scope.dart';
 import 'holographic_effect.dart';
 
@@ -30,7 +31,8 @@ abstract class ShineEffect {
   /// [ShineConfig.intensity] is applied.
   static double visibility(TiltFrame frame, ShineConfig config) {
     if (config.alwaysVisible) return 1;
-    final v = frame.presence > frame.strength ? frame.presence : frame.strength;
+    final strength = TiltMath.strength(frame.light);
+    final v = frame.presence > strength ? frame.presence : strength;
     return v.clamp(0.0, 1.0);
   }
 
@@ -84,7 +86,7 @@ class GlareEffect extends ShineEffect {
   ) {
     final color = config.effectiveColors.first;
     return RadialGradient(
-      center: Alignment(frame.tilt.dx, frame.tilt.dy),
+      center: Alignment(frame.light.dx, frame.light.dy),
       radius: config.size,
       colors: [
         color.withValues(alpha: opacity),
@@ -114,7 +116,7 @@ class MetallicEffect extends ShineEffect {
     final lo = colors.length > 2 ? colors[2] : mid;
 
     // The band centre travels with the tilt, across the whole diagonal.
-    final c = Offset(frame.tilt.dx, frame.tilt.dy) * 1.3;
+    final c = Offset(frame.light.dx, frame.light.dy) * 1.3;
     final w = config.stripeWidth * 2.2;
     final dir = const Offset(1, 0.75) / const Offset(1, 0.75).distance * w;
 

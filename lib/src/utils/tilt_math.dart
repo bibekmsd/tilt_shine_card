@@ -59,17 +59,29 @@ abstract final class TiltMath {
   static ({double x, double y}) toAngles(Offset tilt, double maxAngle) =>
       (x: -tilt.dy * maxAngle, y: tilt.dx * maxAngle);
 
-  /// The perspective transform for a card at [tilt].
+  /// Whether a card spun by [spinDegrees] shows its back face.
+  static bool showsBack(double spinDegrees) {
+    final a = spinDegrees % 360;
+    return a > 90 && a < 270;
+  }
+
+  /// The nearest face angle (a multiple of 180°) to [degrees].
+  static double nearestFace(double degrees) =>
+      (degrees / 180).roundToDouble() * 180;
+
+  /// The perspective transform for a card at [tilt], spun around its
+  /// vertical axis by [spinRadians].
   static Matrix4 transform({
     required Offset tilt,
     required double maxAngleRadians,
     required double perspective,
     double scale = 1,
+    double spinRadians = 0,
   }) {
     return Matrix4.identity()
       ..setEntry(3, 2, perspective)
       ..rotateX(-tilt.dy * maxAngleRadians)
-      ..rotateY(tilt.dx * maxAngleRadians)
+      ..rotateY(tilt.dx * maxAngleRadians + spinRadians)
       ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
   }
 }

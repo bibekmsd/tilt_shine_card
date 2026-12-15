@@ -2,11 +2,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../controllers/tilt_controller.dart';
 import '../models/shadow_config.dart';
 import '../models/shine_config.dart';
+import '../models/spin_config.dart';
 import '../models/tilt_config.dart';
 import '../utils/card_capture.dart';
 import '../utils/tilt_math.dart';
@@ -29,6 +31,17 @@ import 'tilt_scope.dart';
 ///
 /// Descendants can read the tilt with [TiltScope.of], or use [TiltParallax]
 /// and [TiltShine] for depth layers and shine on selected parts.
+///
+/// Give it a [spin] configuration to let users swipe sideways to spin the
+/// card around, and a [back] to show on the other side:
+///
+/// ```dart
+/// TiltShineCard(
+///   spin: const SpinConfig(),
+///   back: MyCardBack(),
+///   child: MyCustomCard(),
+/// )
+/// ```
 class TiltShineCard extends StatefulWidget {
   /// Creates an interactive card.
   const TiltShineCard({
@@ -40,6 +53,8 @@ class TiltShineCard extends StatefulWidget {
     this.shadow,
     this.borderRadius = const BorderRadius.all(Radius.circular(20)),
     this.clipBehavior = Clip.antiAlias,
+    this.spin,
+    this.back,
   });
 
   /// The card's content. Any widget works.
@@ -65,6 +80,15 @@ class TiltShineCard extends StatefulWidget {
   /// the shine is then painted over the child's full rectangle.
   final Clip clipBehavior;
 
+  /// Enables swiping sideways to spin the card around its vertical axis.
+  /// `null` disables swiping; [TiltShineController.spinTo] and
+  /// [TiltShineController.flip] still work.
+  final SpinConfig? spin;
+
+  /// The card's back face, shown when it is spun around. If `null`, the
+  /// front is shown on both sides.
+  final Widget? back;
+
   @override
   State<TiltShineCard> createState() => _TiltShineCardState();
 }
@@ -75,16 +99,19 @@ class _TiltShineCardState extends State<TiltShineCard>
   late final AnimationController _motion;
   late final AnimationController _presence;
   late final ValueNotifier<Offset> _tilt;
+  late final AnimationController _spin;
   late final Listenable _repaint;
 
   final GlobalKey _captureKey = GlobalKey();
   final GlobalKey _childKey = GlobalKey();
+  final GlobalKey _backKey = GlobalKey();
 
   Offset _from = Offset.zero;
   Offset _to = Offset.zero;
   Curve _curve = Curves.linear;
   int? _activePointer;
   bool _hovering = false;
+  bool _spinning = false;
 
   bool get _frozen => widget.controller?.isFrozen ?? false;
 
@@ -102,7 +129,11 @@ class _TiltShineCardState extends State<TiltShineCard>
       duration: const Duration(milliseconds: 180),
       reverseDuration: widget.tilt.resetDuration,
     )..addListener(_notifyController);
-    _repaint = Listenable.merge([_tilt, _presence]);
+    _spin = AnimationController.unbounded(
+      vsync: this,
+      value: widget.controller?.spin ?? 0,
+    )..addListener(_notifyController);
+    _repaint = Listenable.merge([_tilt, _presence, _spin]);
     widget.controller?.attach(this);
     syncShineEffect();
   }
@@ -131,6 +162,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     widget.controller?.detach(this);
     _motion.dispose();
     _presence.dispose();
+    _spin.dispose();
     _tilt.dispose();
     super.dispose();
   }
@@ -176,7 +208,7 @@ class _TiltShineCardState extends State<TiltShineCard>
   }
 
   void _track(Offset localPosition) {
-    if (_frozen) return;
+    if (_frozen || _spinning) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final raw = TiltMath.normalize(localPosition, box.size);
@@ -240,7 +272,66 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (_activePointer == null) _release();
   }
 
+  // ---- Spin ----
+
+  void _onSpinStart(DragStartDetails details) {
+    if (_frozen) return;
+    _spinning = true;
+    _spin.stop();
+    _presence.forward();
+    // Level the card so the spin reads clearly.
+    _animateTo(Offset.zero, widget.tilt.followDuration * 2, Curves.easeOut);
+  }
+
+  void _onSpinUpdate(DragUpdateDetails details) {
+    final config = widget.spin;
+    if (!_spinning || config == null) return;
+    _spin.value -= details.delta.dx * config.sensitivity;
+  }
+
+  void _onSpinEnd(DragEndDetails details) {
+    final config = widget.spin;
+    if (!_spinning || config == null) return;
+    _spinning = false;
+    final velocity = -details.velocity.pixelsPerSecond.dx * config.sensitivity;
+    final current = _spin.value;
+    if (config.snapToFace) {
+      final target = TiltMath.nearestFace(current + velocity * config.momentum);
+      _spin
+          .animateWith(
+            SpringSimulation(config.spring, current, target, velocity),
+          )
+          // The spring stops within a tolerance; land exactly on the face.
+          .then((_) {
+            if (mounted) _spin.value = target;
+          });
+    } else if (velocity != 0) {
+      _spin.animateWith(FrictionSimulation(config.friction, current, velocity));
+    }
+  }
+
+  void _onSpinCancel() {
+    if (!_spinning) return;
+    _onSpinEnd(DragEndDetails());
+  }
+
   // ---- TiltControllerHost ----
+
+  @override
+  double get currentSpin => _spin.value;
+
+  @override
+  void animateSpinTo(
+    double degrees, {
+    required Duration duration,
+    required Curve curve,
+  }) {
+    if (duration == Duration.zero) {
+      _spin.value = degrees;
+    } else {
+      _spin.animateTo(degrees, duration: duration, curve: curve);
+    }
+  }
 
   @override
   Offset get currentTilt => _tilt.value;
@@ -262,6 +353,7 @@ class _TiltShineCardState extends State<TiltShineCard>
   void handleFreezeChanged(bool frozen, {required bool reset}) {
     if (frozen) {
       _activePointer = null;
+      _spinning = false;
       _presence.reverse();
     } else if (reset && widget.tilt.resetOnRelease) {
       _animateTo(
@@ -308,37 +400,81 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   @override
   Widget build(BuildContext context) {
-    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final front = KeyedSubtree(key: _childKey, child: widget.child);
+    final back = widget.back == null
+        ? null
+        : KeyedSubtree(key: _backKey, child: widget.back!);
+    final spinEnabled = widget.spin != null;
     return MouseRegion(
       onHover: _onHover,
       onExit: _onExit,
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _onPointerDown,
-        onPointerMove: _onPointerMove,
-        onPointerUp: _onPointerEnd,
-        onPointerCancel: _onPointerEnd,
-        child: CaptureBoundary(
-          key: _captureKey,
-          child: AnimatedBuilder(
-            animation: _repaint,
-            builder: _buildCard,
-            child: child,
+      child: GestureDetector(
+        onHorizontalDragStart: spinEnabled ? _onSpinStart : null,
+        onHorizontalDragUpdate: spinEnabled ? _onSpinUpdate : null,
+        onHorizontalDragEnd: spinEnabled ? _onSpinEnd : null,
+        onHorizontalDragCancel: spinEnabled ? _onSpinCancel : null,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerEnd,
+          onPointerCancel: _onPointerEnd,
+          child: CaptureBoundary(
+            key: _captureKey,
+            child: AnimatedBuilder(
+              animation: _repaint,
+              builder: (context, _) => _buildCard(front, back),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildCard(BuildContext context, Widget? child) {
+  static final Matrix4 _mirror = Matrix4.rotationY(math.pi);
+
+  /// Shows [front] or [back] depending on the spin. Faces seen from behind
+  /// are mirrored back so they read correctly. The tree shape never changes,
+  /// so both faces keep their state.
+  Widget _buildFaces(Widget front, Widget? back, bool showsBack) {
+    if (back == null) {
+      return Transform(
+        alignment: Alignment.center,
+        transform: showsBack ? _mirror : Matrix4.identity(),
+        child: front,
+      );
+    }
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Visibility.maintain(visible: !showsBack, child: front),
+        Positioned.fill(
+          child: Visibility.maintain(
+            visible: showsBack,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: _mirror,
+              child: back,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCard(Widget front, Widget? back) {
     final config = widget.tilt;
     final frame = TiltFrame(
       tilt: _tilt.value,
       presence: _presence.value,
       maxAngle: config.maxAngle,
+      spin: _spin.value,
     );
 
-    Widget card = TiltScope(frame: frame, child: child!);
+    Widget card = TiltScope(
+      frame: frame,
+      child: _buildFaces(front, back, frame.showsBack),
+    );
 
     if (widget.shine.type != ShineType.none) {
       card = ShaderMask(
@@ -375,6 +511,7 @@ class _TiltShineCardState extends State<TiltShineCard>
         maxAngleRadians: config.maxAngleRadians,
         perspective: config.perspective,
         scale: scale,
+        spinRadians: frame.spin * math.pi / 180,
       ),
       child: card,
     );
