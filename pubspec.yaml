@@ -1,0 +1,31 @@
+name: tilt_shine_card
+description: >-
+  Turn any Flutter widget into an interactive 3D card with touch and mouse
+  tilt, glare, metallic and holographic shine, parallax layers, selective
+  shine masks, programmatic control and PNG export.
+version: 0.1.0
+homepage: https://github.com/bibekmsd/tilt_shine_card
+repository: https://github.com/bibekmsd/tilt_shine_card
+topics:
+  - animation
+  - card
+  - effects
+  - shader
+  - ui
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  shaders:
+    - shaders/holographic.frag
