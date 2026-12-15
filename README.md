@@ -1,5 +1,10 @@
 # tilt_shine_card
 
+[![pub package](https://img.shields.io/pub/v/tilt_shine_card.svg)](https://pub.dev/packages/tilt_shine_card)
+[![pub points](https://img.shields.io/pub/points/tilt_shine_card)](https://pub.dev/packages/tilt_shine_card/score)
+[![CI](https://github.com/bibekmsd/tilt_shine_card/actions/workflows/ci.yml/badge.svg)](https://github.com/bibekmsd/tilt_shine_card/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Turn **any Flutter widget** into an interactive 3D card. It tilts toward the
 finger or mouse and reflects light with glare, metallic or holographic shine.
 You can also add parallax depth layers, shine only selected parts, drive the
@@ -210,7 +215,7 @@ final Uint8List png = await controller.capturePng(pixelRatio: 3);
 ```
 
 To share, or record animated GIFs, use
-[`tilt_shine_card_export`](https://github.com/bibekmsd/tilt_shine_card_export).
+[`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export).
 Or pass the bytes to [`share_plus`](https://pub.dev/packages/share_plus)
 yourself:
 
@@ -223,7 +228,7 @@ await SharePlus.instance.share(ShareParams(
 ### Gyroscope / device motion
 
 Use the companion package
-[`tilt_shine_card_sensors`](https://github.com/bibekmsd/tilt_shine_card_sensors):
+[`tilt_shine_card_sensors`](https://pub.dev/packages/tilt_shine_card_sensors):
 
 ```dart
 SensorTilt(
@@ -236,13 +241,12 @@ You can also feed your own readings to `controller.setTilt(tilt, animate: false)
 
 ## Companion packages
 
-The core has no dependencies. Add only what you need. The companions are
-released after the core, so check pub.dev for their status:
+The core has no dependencies. Add only what you need:
 
 | Package | Adds |
 | --- | --- |
-| [`tilt_shine_card_sensors`](https://github.com/bibekmsd/tilt_shine_card_sensors) | Gyroscope and accelerometer tilt |
-| [`tilt_shine_card_export`](https://github.com/bibekmsd/tilt_shine_card_export) | Animated GIF and APNG export, `shareImage()` and `shareGif()` |
+| [`tilt_shine_card_sensors`](https://pub.dev/packages/tilt_shine_card_sensors) | Gyroscope and accelerometer tilt |
+| [`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export) | Animated GIF and APNG export, `shareImage()` and `shareGif()` |
 
 ## Example
 
