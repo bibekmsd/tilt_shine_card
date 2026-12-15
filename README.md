@@ -196,9 +196,10 @@ shadow, with transparent padding so rotated corners are not cut off.
 final Uint8List png = await controller.capturePng(pixelRatio: 3);
 ```
 
-The package doesn't share files itself, so it adds no dependencies. To share,
-pass the bytes to a package such as
-[`share_plus`](https://pub.dev/packages/share_plus):
+To share, or record animated GIFs, use
+[`tilt_shine_card_export`](https://github.com/bibekmsd/tilt_shine_card_export).
+Or pass the bytes to [`share_plus`](https://pub.dev/packages/share_plus)
+yourself:
 
 ```dart
 await SharePlus.instance.share(ShareParams(
@@ -208,21 +209,26 @@ await SharePlus.instance.share(ShareParams(
 
 ### Gyroscope / device motion
 
-Feed sensor readings to the controller. For example, with
-[`sensors_plus`](https://pub.dev/packages/sensors_plus):
+Use the companion package
+[`tilt_shine_card_sensors`](https://github.com/bibekmsd/tilt_shine_card_sensors):
 
 ```dart
-var tilt = Offset.zero;
-accelerometerEventStream().listen((e) {
-  // Low-pass filter for smooth movement.
-  final target = Offset((-e.x / 6).clamp(-1.0, 1.0), ((e.y - 6) / 6).clamp(-1.0, 1.0));
-  tilt = Offset.lerp(tilt, target, 0.15)!;
-  controller.setTilt(tilt, animate: false);
-});
+SensorTilt(
+  controller: controller,
+  child: TiltShineCard(controller: controller, child: MyCard()),
+)
 ```
 
-Combine it with `TiltConfig(resetOnRelease: false)` so touches don't fight the
-sensor.
+You can also feed your own readings to `controller.setTilt(tilt, animate: false)`.
+
+## Companion packages
+
+The core has no dependencies. Add only what you need:
+
+| Package | Adds |
+| --- | --- |
+| [`tilt_shine_card_sensors`](https://github.com/bibekmsd/tilt_shine_card_sensors) | Gyroscope and accelerometer tilt |
+| [`tilt_shine_card_export`](https://github.com/bibekmsd/tilt_shine_card_export) | Animated GIF and APNG export, `shareImage()` and `shareGif()` |
 
 ## Example
 
@@ -242,6 +248,7 @@ flutter run
 - [x] Multi-layer parallax
 - [x] Programmatic rotation, freezing, PNG export with perspective
 - [x] Swipe to spin with momentum, two-sided cards
-- [ ] Built-in gyroscope support (as an optional companion package)
-- [ ] Animated GIF / video export
+- [x] Gyroscope companion package (`tilt_shine_card_sensors`)
+- [x] Animated GIF / APNG export (`tilt_shine_card_export`)
+- [ ] MP4 video export
 - [ ] More shader effects (cosmos, galaxy foil, etched)
