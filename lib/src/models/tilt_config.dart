@@ -29,6 +29,7 @@ class TiltConfig {
     this.followDuration = const Duration(milliseconds: 90),
     this.resetDuration = const Duration(milliseconds: 450),
     this.resetCurve = Curves.easeOutCubic,
+    this.respectReducedMotion = true,
   }) : assert(maxAngle >= 0 && maxAngle <= 90),
        assert(perspective >= 0),
        assert(hoverScale > 0);
@@ -70,6 +71,12 @@ class TiltConfig {
   /// Curve of the animation back to flat after release.
   final Curve resetCurve;
 
+  /// Whether to honour the platform's reduce-motion accessibility setting
+  /// (`MediaQuery.disableAnimations`). When it is on, the card no longer
+  /// tilts on hover or touch, and swipes spin it without momentum.
+  /// Programmatic changes through the controller still animate.
+  final bool respectReducedMotion;
+
   /// [maxAngle] in radians.
   double get maxAngleRadians => maxAngle * 0.017453292519943295;
 
@@ -86,6 +93,7 @@ class TiltConfig {
     Duration? followDuration,
     Duration? resetDuration,
     Curve? resetCurve,
+    bool? respectReducedMotion,
   }) {
     return TiltConfig(
       maxAngle: maxAngle ?? this.maxAngle,
@@ -99,6 +107,7 @@ class TiltConfig {
       followDuration: followDuration ?? this.followDuration,
       resetDuration: resetDuration ?? this.resetDuration,
       resetCurve: resetCurve ?? this.resetCurve,
+      respectReducedMotion: respectReducedMotion ?? this.respectReducedMotion,
     );
   }
 
@@ -115,7 +124,8 @@ class TiltConfig {
       other.hoverScale == hoverScale &&
       other.followDuration == followDuration &&
       other.resetDuration == resetDuration &&
-      other.resetCurve == resetCurve;
+      other.resetCurve == resetCurve &&
+      other.respectReducedMotion == respectReducedMotion;
 
   @override
   int get hashCode => Object.hash(
@@ -130,5 +140,6 @@ class TiltConfig {
     followDuration,
     resetDuration,
     resetCurve,
+    respectReducedMotion,
   );
 }

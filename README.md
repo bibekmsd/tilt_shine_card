@@ -5,6 +5,13 @@ finger or mouse and reflects light with glare, metallic or holographic shine.
 You can also add parallax depth layers, shine only selected parts, drive the
 card from code, and export it as a PNG.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/holographic.webp" width="300" alt="Holographic card tilting">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/spin.webp" width="300" alt="Card spinning to show its back">
+</p>
+
+![Card styles](https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/gallery.webp)
+
 - Pure Dart, no native code and no dependencies.
 - Works with any state management and any card design: pass your own widget
   as `child`.
@@ -12,9 +19,8 @@ card from code, and export it as a PNG.
 
 ## Getting started
 
-```yaml
-dependencies:
-  tilt_shine_card: ^0.1.0
+```sh
+flutter pub add tilt_shine_card
 ```
 
 ```dart
@@ -65,7 +71,12 @@ TiltConfig(
 ```
 
 Touch input uses raw pointer events, so a card inside a `ListView` still
-scrolls normally.
+scrolls normally, and buttons inside the card keep working.
+
+**Accessibility:** when the system "reduce motion" setting is on
+(`MediaQuery.disableAnimations`), the card no longer tilts on hover or touch
+and swipes spin it without momentum. Set `respectReducedMotion: false` to opt
+out.
 
 ## Shine
 
@@ -90,7 +101,8 @@ ShineConfig(
 The holographic effect uses a bundled fragment shader
 (`shaders/holographic.frag`) and uses up to four colours. Where fragment
 shaders are unavailable, or with `useShader: false`, it falls back to a
-gradient that uses all of your colours.
+gradient that uses all of your colours. Everything is bundled: the package
+works offline and makes no network requests.
 
 ## Swipe to spin
 
@@ -223,7 +235,8 @@ You can also feed your own readings to `controller.setTilt(tilt, animate: false)
 
 ## Companion packages
 
-The core has no dependencies. Add only what you need:
+The core has no dependencies. Add only what you need. The companions are
+released after the core, so check pub.dev for their status:
 
 | Package | Adds |
 | --- | --- |
@@ -252,3 +265,8 @@ flutter run
 - [x] Animated GIF / APNG export (`tilt_shine_card_export`)
 - [ ] MP4 video export
 - [ ] More shader effects (cosmos, galaxy foil, etched)
+
+## License
+
+MIT. See [LICENSE](LICENSE). Issues and pull requests are welcome on
+[GitHub](https://github.com/bibekmsd/tilt_shine_card/issues).

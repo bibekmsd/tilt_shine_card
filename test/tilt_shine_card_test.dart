@@ -232,6 +232,37 @@ void main() {
     expect(find.byType(TiltShineCard), findsOneWidget);
   });
 
+  testWidgets('reduce motion disables pointer tilt', (tester) async {
+    final controller = TiltShineController();
+    Widget build({required bool respect}) => MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: _app(
+        TiltShineCard(
+          key: _cardKey,
+          controller: controller,
+          tilt: TiltConfig(respectReducedMotion: respect),
+          child: _content(),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(respect: true));
+    final rect = tester.getRect(find.byKey(_cardKey));
+    var gesture = await tester.startGesture(rect.center);
+    await gesture.moveTo(rect.topRight + const Offset(-1, 1));
+    await tester.pumpAndSettle();
+    expect(controller.tilt, Offset.zero);
+    await gesture.up();
+
+    // Developers can opt out.
+    await tester.pumpWidget(build(respect: false));
+    gesture = await tester.startGesture(rect.center);
+    await gesture.moveTo(rect.topRight + const Offset(-1, 1));
+    await tester.pumpAndSettle();
+    expect(controller.tilt.dx, greaterThan(0.9));
+    await gesture.up();
+  });
+
   test('controller stores tilt until attached', () {
     final controller = TiltShineController();
     controller.setTilt(const Offset(2, -2));

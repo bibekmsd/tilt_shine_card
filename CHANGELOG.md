@@ -10,6 +10,8 @@
 * `TiltShineController`: programmatic rotation, freeze, and PNG export of
   the card in perspective.
 * `TiltCard`: a simple shortcut with plain values.
+* Respects the platform reduce-motion setting
+  (`TiltConfig.respectReducedMotion`).
 * Swipe to spin (`SpinConfig`) with momentum and snapping to faces, an
   optional `back` face, and `spinTo` / `spinBy` / `flip` / `showFront` /
   `showBack` on the controller.

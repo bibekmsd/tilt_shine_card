@@ -115,6 +115,10 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   bool get _frozen => widget.controller?.isFrozen ?? false;
 
+  bool get _reduceMotion =>
+      widget.tilt.respectReducedMotion &&
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
   @override
   ShineConfig get shineConfig => widget.shine;
 
@@ -208,7 +212,7 @@ class _TiltShineCardState extends State<TiltShineCard>
   }
 
   void _track(Offset localPosition) {
-    if (_frozen || _spinning) return;
+    if (_frozen || _spinning || _reduceMotion) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final raw = TiltMath.normalize(localPosition, box.size);
@@ -293,8 +297,18 @@ class _TiltShineCardState extends State<TiltShineCard>
     final config = widget.spin;
     if (!_spinning || config == null) return;
     _spinning = false;
-    final velocity = -details.velocity.pixelsPerSecond.dx * config.sensitivity;
     final current = _spin.value;
+    if (_reduceMotion) {
+      // No momentum: settle on the nearest face quickly, or stay put.
+      if (config.snapToFace) {
+        _spin.animateTo(
+          TiltMath.nearestFace(current),
+          duration: const Duration(milliseconds: 150),
+        );
+      }
+      return;
+    }
+    final velocity = -details.velocity.pixelsPerSecond.dx * config.sensitivity;
     if (config.snapToFace) {
       final target = TiltMath.nearestFace(current + velocity * config.momentum);
       _spin

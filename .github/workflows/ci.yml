@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+jobs:
+  test:
+    name: Test (Flutter ${{ matrix.flutter }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lowest supported version (pubspec: flutter >=3.32.0) and latest.
+        flutter: ['3.32.0', 'stable']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ matrix.flutter != 'stable' && matrix.flutter || '' }}
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Format
+        if: matrix.flutter == 'stable'
+        run: dart format --output=none --set-exit-if-changed .
+      - run: flutter analyze --fatal-infos --fatal-warnings
+      - run: flutter test
+      - name: Lowest dependency versions
+        run: |
+          flutter pub downgrade
+          flutter analyze --fatal-warnings lib
+          flutter test
+          flutter pub upgrade
+      - name: Example
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-warnings
+          flutter test
+      - name: Web build (Wasm)
+        if: matrix.flutter == 'stable'
+        working-directory: example
+        run: flutter build web --wasm
+      - name: Publish dry run
+        if: matrix.flutter == 'stable'
+        run: flutter pub publish --dry-run
