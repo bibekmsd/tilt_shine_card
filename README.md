@@ -6,8 +6,9 @@ You can also add parallax depth layers, shine only selected parts, drive the
 card from code, and export it as a PNG.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/holographic.webp" width="300" alt="Holographic card tilting">
-  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/spin.webp" width="300" alt="Card spinning to show its back">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/metallic.webp" width="260" alt="Gold metallic card tilting">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/parallax.webp" width="260" alt="Parallax card tilting">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/spin.webp" width="260" alt="Gold card spinning to show its back">
 </p>
 
 ![Card styles](https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/gallery.webp)

@@ -11,11 +11,13 @@ topics:
   - ui
 
 screenshots:
-  - description: "Holographic shader shine following the tilt."
-    path: screenshots/holographic.webp
+  - description: "Gold metallic shine following the tilt."
+    path: screenshots/metallic.webp
+  - description: "Parallax layers moving with the tilt."
+    path: screenshots/parallax.webp
   - description: "Swipe to spin a two-sided card."
     path: screenshots/spin.webp
-  - description: "Card styles: holographic, glare, gold metallic, parallax and selective shine."
+  - description: "Card styles: glare, gold metallic, parallax and selective shine."
     path: screenshots/gallery.webp
 
 environment:
