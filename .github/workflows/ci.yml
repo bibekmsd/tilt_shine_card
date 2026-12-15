@@ -27,7 +27,11 @@ jobs:
       - name: Format
         if: matrix.flutter == 'stable'
         run: dart format --output=none --set-exit-if-changed .
-      - run: flutter analyze --fatal-infos --fatal-warnings
+      # Infos are fatal for the published library only. Examples and tests
+      # use package:flutter/material.dart, which newer Flutter versions mark
+      # deprecated while the oldest supported version has no replacement.
+      - run: flutter analyze --fatal-infos --fatal-warnings lib
+      - run: flutter analyze --no-fatal-infos --fatal-warnings
       - run: flutter test
       - name: Lowest dependency versions
         run: |
