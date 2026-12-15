@@ -10,6 +10,10 @@ finger or mouse and reflects light with glare, metallic or holographic shine.
 You can also add parallax depth layers, shine only selected parts, drive the
 card from code, and export it as a PNG.
 
+Use it for credit cards and wallet passes, membership and loyalty cards,
+trading and collectible cards (holographic foil), tickets, badges, profile
+cards and product cards. Works on Android, iOS, web, macOS, Windows and Linux.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/metallic.webp" width="260" alt="Gold metallic card tilting">
   <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/parallax.webp" width="260" alt="Parallax card tilting">

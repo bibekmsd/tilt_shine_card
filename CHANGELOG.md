@@ -1,3 +1,10 @@
+## 0.1.1
+
+* Clearer package description, topics and README, with links to the
+  companion packages on pub.dev.
+* New screenshots: gold metallic tilt, parallax tilt and a two-sided spin.
+* No API changes.
+
 ## 0.1.0
 
 * First release.
