@@ -19,6 +19,21 @@ enum ShineType {
   /// falls back to gradients elsewhere.
   holographic,
 
+  /// A glowing nebula with twinkling starbursts that slide apart as the card
+  /// tilts. Uses a GLSL fragment shader when available and falls back to a
+  /// radial glow elsewhere.
+  cosmos,
+
+  /// Galaxy foil: a smooth holographic sweep under dense glitter whose
+  /// flakes flash at different angles. Uses a GLSL fragment shader when
+  /// available and falls back to a gradient sweep elsewhere.
+  galaxy,
+
+  /// Etched metal: fine ridges that split the light into colour, with crisp
+  /// highlight lines that move with the angle. Uses a GLSL fragment shader
+  /// when available and falls back to a band of highlight lines elsewhere.
+  etched,
+
   /// Your own [ShineEffect], created by [ShineConfig.effect]. See
   /// [ShineConfig.custom].
   custom,
@@ -92,6 +107,61 @@ class ShineConfig {
          alwaysVisible: alwaysVisible,
        );
 
+  /// Cosmic nebula with twinkling starbursts.
+  ///
+  /// Uses the bundled `shaders/cosmos.frag` and the first four [colors]
+  /// (default [cosmosColors]). With `useShader: false`, or where fragment
+  /// shaders are unavailable, a radial glow in the same colours is used.
+  const ShineConfig.cosmos({
+    double intensity = 0.55,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.cosmos,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Galaxy foil: a holographic sweep under dense glitter.
+  ///
+  /// Uses the bundled `shaders/galaxy.frag` and the first four [colors]
+  /// (default [galaxyColors]). With `useShader: false`, or where fragment
+  /// shaders are unavailable, a gradient sweep in the same colours is used.
+  const ShineConfig.galaxy({
+    double intensity = 0.5,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.galaxy,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Etched metal with fine diffraction ridges and crisp highlight lines.
+  ///
+  /// Uses the bundled `shaders/etched.frag` and the first four [colors]
+  /// (default [etchedColors]: the first is the highlight, the others tint
+  /// the diffraction). With `useShader: false`, or where fragment shaders
+  /// are unavailable, a band of highlight lines is used.
+  const ShineConfig.etched({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.etched,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
   /// Paints your own [ShineEffect].
   ///
   /// [effect] creates the effect. Each card or `TiltShine` calls it once,
@@ -150,6 +220,30 @@ class ShineConfig {
     Color(0xFF00E676),
   ];
 
+  /// Default colours of [ShineType.cosmos].
+  static const List<Color> cosmosColors = [
+    Color(0xFF7C4DFF),
+    Color(0xFF2979FF),
+    Color(0xFFE040FB),
+    Color(0xFF18FFFF),
+  ];
+
+  /// Default colours of [ShineType.galaxy].
+  static const List<Color> galaxyColors = [
+    Color(0xFF64FFDA),
+    Color(0xFF448AFF),
+    Color(0xFFEA80FC),
+    Color(0xFFFFD740),
+  ];
+
+  /// Default colours of [ShineType.etched].
+  static const List<Color> etchedColors = [
+    Color(0xFFFFFFFF),
+    Color(0xFF80DEEA),
+    Color(0xFFF48FB1),
+    Color(0xFFFFE082),
+  ];
+
   /// The effect to paint.
   final ShineType type;
 
@@ -157,7 +251,7 @@ class ShineConfig {
   final double intensity;
 
   /// Colours used by the effect. `null` or empty uses the effect's defaults.
-  /// The holographic shader uses at most the first four colours.
+  /// The shader effects use at most the first four colours.
   final List<Color>? colors;
 
   /// How the light is composited onto the content. `null` uses a sensible
@@ -172,7 +266,9 @@ class ShineConfig {
   /// Width of each metallic or holographic band, as a fraction of the card.
   final double stripeWidth;
 
-  /// Whether [ShineType.holographic] may use the bundled fragment shader.
+  /// Whether the shader effects ([ShineType.holographic], [ShineType.cosmos],
+  /// [ShineType.galaxy] and [ShineType.etched]) may use their bundled
+  /// fragment shaders. When `false`, they use their gradient fallbacks.
   final bool useShader;
 
   /// When `false`, the effect fades in only while the card is tilted or
@@ -196,6 +292,12 @@ class ShineConfig {
         return silverColors;
       case ShineType.holographic:
         return holographicColors;
+      case ShineType.cosmos:
+        return cosmosColors;
+      case ShineType.galaxy:
+        return galaxyColors;
+      case ShineType.etched:
+        return etchedColors;
     }
   }
 
@@ -208,6 +310,9 @@ class ShineConfig {
       case ShineType.custom:
         return BlendMode.srcATop;
       case ShineType.metallic:
+      case ShineType.cosmos:
+      case ShineType.galaxy:
+      case ShineType.etched:
         return BlendMode.screen;
       case ShineType.holographic:
         return BlendMode.overlay;

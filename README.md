@@ -95,7 +95,11 @@ out.
 | `ShineType.glare` | Soft light spot that follows the pointer | `ShineConfig()` / `ShineConfig.glare()` |
 | `ShineType.metallic` | Reflective band sweeping across | `ShineConfig.silver()` / `ShineConfig.gold()` |
 | `ShineType.holographic` | Rainbow foil with glitter (GLSL shader) | `ShineConfig.holographic()` |
+| `ShineType.cosmos` | Nebula glow with twinkling starbursts (GLSL shader) | `ShineConfig.cosmos()` |
+| `ShineType.galaxy` | Holographic sweep under dense glitter (GLSL shader) | `ShineConfig.galaxy()` |
+| `ShineType.etched` | Etched metal with diffraction and crisp highlight lines (GLSL shader) | `ShineConfig.etched()` |
 | `ShineType.none` | Nothing | `ShineConfig.none` |
+| `ShineType.custom` | Your own `ShineEffect` | `ShineConfig.custom(...)` |
 
 ```dart
 ShineConfig(
@@ -108,11 +112,17 @@ ShineConfig(
 )
 ```
 
-The holographic effect uses a bundled fragment shader
-(`shaders/holographic.frag`) and uses up to four colours. Where fragment
-shaders are unavailable, or with `useShader: false`, it falls back to a
-gradient that uses all of your colours. Everything is bundled: the package
-works offline and makes no network requests.
+The holographic, cosmos, galaxy and etched effects each use a bundled
+fragment shader (`shaders/*.frag`) and up to four colours. The shaders are
+procedural: no textures, a few hashes or sines per pixel and no long loops,
+so grids of cards stay smooth on phones and on the web. Each shader is
+loaded the first time a card uses it.
+
+Each one also has a gradient fallback in the same colours, used with
+`useShader: false`, until its shader has loaded, and wherever fragment
+shaders are unavailable. Fragment shaders work with Impeller (iOS, Android),
+Skia (desktop) and the CanvasKit and Skwasm web renderers. Everything is
+bundled: the package works offline and makes no network requests.
 
 ### Your own effect
 
@@ -317,8 +327,8 @@ flutter run
 - [x] Swipe to spin with momentum, two-sided cards
 - [x] Gyroscope companion package (`tilt_shine_card_sensors`)
 - [x] Animated GIF / APNG export (`tilt_shine_card_export`)
-- [ ] MP4 video export
-- [ ] More shader effects (cosmos, galaxy foil, etched)
+- [x] More shader effects: cosmos, galaxy foil, etched
+- [x] Custom effects (`ShineConfig.custom`)
 
 ## License
 

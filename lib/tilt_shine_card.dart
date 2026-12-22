@@ -5,7 +5,12 @@ library;
 export 'src/controllers/tilt_controller.dart'
     show TiltShineController, TiltSource;
 export 'src/effects/holographic_effect.dart'
-    show HolographicEffect, HolographicShader;
+    show
+        CosmosEffect,
+        EtchedEffect,
+        GalaxyEffect,
+        HolographicEffect,
+        HolographicShader;
 export 'src/effects/parallax_effect.dart' show TiltParallax;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;

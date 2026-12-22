@@ -61,6 +61,12 @@ abstract class ShineEffect {
         return const MetallicEffect();
       case ShineType.holographic:
         return HolographicEffect();
+      case ShineType.cosmos:
+        return CosmosEffect();
+      case ShineType.galaxy:
+        return GalaxyEffect();
+      case ShineType.etched:
+        return EtchedEffect();
     }
   }
 

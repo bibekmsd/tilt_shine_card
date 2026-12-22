@@ -7,6 +7,13 @@
   `ShineType` need a case for it.
 * **Breaking:** `setTilt` and `setAngles` now follow the card's
   `TiltConfig.axis`, as touch input does.
+* Three new shader effects: `ShineConfig.cosmos()` (nebula with
+  starbursts), `ShineConfig.galaxy()` (holographic sweep under dense
+  glitter) and `ShineConfig.etched()` (etched metal with diffraction), as
+  `ShineType.cosmos`, `galaxy` and `etched`. They are procedural, with no
+  textures, and each has a gradient fallback. The effects are
+  `CosmosEffect`, `GalaxyEffect` and `EtchedEffect`.
+* **Breaking:** new `ShineType` values `cosmos`, `galaxy` and `etched`.
 * `ShineConfig.custom(factory)` paints your own `ShineEffect`. Each card
   creates and disposes its own instance. `ShineEffect.forConfig` added.
 * `TiltSource`: pass `source: TiltSource.sensor` to `setTilt` or

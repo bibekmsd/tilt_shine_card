@@ -1,0 +1,117 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+
+import '../models/shine_config.dart';
+import '../widgets/tilt_scope.dart';
+import 'shine_effect.dart';
+
+/// Loads and caches the package's bundled fragment programs by name, such
+/// as `holographic` for `shaders/holographic.frag`. Not exported.
+abstract final class ShaderPrograms {
+  static final Map<String, ui.FragmentProgram> _programs = {};
+  static final Map<String, Future<ui.FragmentProgram?>> _loading = {};
+
+  /// The loaded program called [name], or `null` if it is not (or cannot
+  /// be) loaded.
+  static ui.FragmentProgram? get(String name) => _programs[name];
+
+  /// Loads the program called [name] once. Completes with `null` where
+  /// fragment shaders are unsupported; effects then use gradients.
+  static Future<ui.FragmentProgram?> load(String name) =>
+      _loading[name] ??= _load(name);
+
+  static Future<ui.FragmentProgram?> _load(String name) async {
+    for (final key in [
+      'packages/tilt_shine_card/shaders/$name.frag',
+      // Used when running this package's own tests.
+      'shaders/$name.frag',
+    ]) {
+      try {
+        final program = await ui.FragmentProgram.fromAsset(key);
+        _programs[name] = program;
+        return program;
+      } catch (_) {
+        // Try the next key, then fall back to gradients.
+      }
+    }
+    return null;
+  }
+
+  /// Clears the cache for [name], or for every program. For tests.
+  static void reset([String? name]) {
+    if (name == null) {
+      _programs.clear();
+      _loading.clear();
+    } else {
+      _programs.remove(name);
+      _loading.remove(name);
+    }
+  }
+}
+
+/// A [ShineEffect] painted by one of the bundled fragment shaders, with a
+/// gradient [fallback] where shaders are unavailable or
+/// [ShineConfig.useShader] is false.
+///
+/// All bundled shaders share one uniform layout: size, light, opacity,
+/// stripe width, four colours and the colour count.
+abstract class ShaderShineEffect extends ShineEffect {
+  /// Creates an effect for the shader `shaders/[programName].frag`.
+  ShaderShineEffect(this.programName);
+
+  /// The shader's file name without extension.
+  final String programName;
+
+  ui.FragmentShader? _shader;
+
+  /// Whether the next frame will be painted with the fragment shader.
+  bool get usesShader =>
+      _shader != null || ShaderPrograms.get(programName) != null;
+
+  @override
+  Shader createShader(
+    Rect bounds,
+    TiltFrame frame,
+    ShineConfig config,
+    double opacity,
+  ) {
+    final program = config.useShader ? ShaderPrograms.get(programName) : null;
+    if (program == null) return fallback(bounds, frame, config, opacity);
+    final shader = _shader ??= program.fragmentShader();
+    final colors = config.effectiveColors.take(4).toList();
+    final light = frame.light;
+    var i = 0;
+    shader
+      ..setFloat(i++, bounds.width)
+      ..setFloat(i++, bounds.height)
+      ..setFloat(i++, light.dx)
+      ..setFloat(i++, light.dy)
+      ..setFloat(i++, opacity)
+      ..setFloat(i++, config.stripeWidth);
+    for (var c = 0; c < 4; c++) {
+      final color = colors[c < colors.length ? c : colors.length - 1];
+      shader
+        ..setFloat(i++, color.r)
+        ..setFloat(i++, color.g)
+        ..setFloat(i++, color.b)
+        ..setFloat(i++, color.a);
+    }
+    shader.setFloat(i, colors.length.toDouble());
+    return shader;
+  }
+
+  /// The gradient used without the fragment shader.
+  Shader fallback(
+    Rect bounds,
+    TiltFrame frame,
+    ShineConfig config,
+    double opacity,
+  );
+
+  @override
+  void dispose() {
+    _shader?.dispose();
+    _shader = null;
+  }
+}

@@ -36,3 +36,6 @@ dev_dependencies:
 flutter:
   shaders:
     - shaders/holographic.frag
+    - shaders/cosmos.frag
+    - shaders/galaxy.frag
+    - shaders/etched.frag

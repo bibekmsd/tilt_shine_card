@@ -228,16 +228,26 @@ class _PlaygroundState extends State<Playground> {
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<ShineType>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: ShineType.none, label: Text('None')),
-            ButtonSegment(value: ShineType.glare, label: Text('Glare')),
-            ButtonSegment(value: ShineType.metallic, label: Text('Metal')),
-            ButtonSegment(value: ShineType.holographic, label: Text('Holo')),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final (type, label) in const [
+              (ShineType.none, 'None'),
+              (ShineType.glare, 'Glare'),
+              (ShineType.metallic, 'Metal'),
+              (ShineType.holographic, 'Holo'),
+              (ShineType.cosmos, 'Cosmos'),
+              (ShineType.galaxy, 'Galaxy'),
+              (ShineType.etched, 'Etched'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: _type == type,
+                onSelected: (_) => setState(() => _type = type),
+              ),
           ],
-          selected: {_type},
-          onSelectionChanged: (s) => setState(() => _type = s.first),
         ),
         const SizedBox(height: 12),
         _LabeledSlider(
