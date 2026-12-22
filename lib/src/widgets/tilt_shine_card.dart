@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../controllers/tilt_controller.dart';
@@ -42,6 +46,10 @@ import 'tilt_scope.dart';
 ///   child: MyCustomCard(),
 /// )
 /// ```
+///
+/// With a [back], assistive technologies get a "Flip card" action (see
+/// [flipActionLabel]). Set [focusable] to let keyboard users focus the card
+/// and flip it with Enter or Space.
 class TiltShineCard extends StatefulWidget {
   /// Creates an interactive card.
   const TiltShineCard({
@@ -55,6 +63,11 @@ class TiltShineCard extends StatefulWidget {
     this.clipBehavior = Clip.antiAlias,
     this.spin,
     this.back,
+    this.semanticLabel,
+    this.flipActionLabel = 'Flip card',
+    this.focusable = false,
+    this.focusNode,
+    this.autofocus = false,
   });
 
   /// The card's content. Any widget works.
@@ -89,6 +102,31 @@ class TiltShineCard extends StatefulWidget {
   /// front is shown on both sides.
   final Widget? back;
 
+  /// A description of the card for screen readers, read before the text of
+  /// the visible face.
+  ///
+  /// The card is always one node in the semantics tree: text on the visible
+  /// face is read as part of it, while widgets with their own semantics,
+  /// such as buttons, stay separate. The hidden face is left out.
+  final String? semanticLabel;
+
+  /// The label of the custom accessibility action that flips the card,
+  /// offered when [back] is set. Translate it for your app's languages.
+  final String flipActionLabel;
+
+  /// Whether the card can take keyboard focus. When it has focus it lifts
+  /// as if hovered and, if [back] is set, Enter or Space flips it.
+  ///
+  /// Off by default, so cards do not become tab stops in layouts that do
+  /// not expect them.
+  final bool focusable;
+
+  /// Optional focus node, used when [focusable] is true.
+  final FocusNode? focusNode;
+
+  /// Whether the card requests focus when first built, if [focusable].
+  final bool autofocus;
+
   @override
   State<TiltShineCard> createState() => _TiltShineCardState();
 }
@@ -112,6 +150,12 @@ class _TiltShineCardState extends State<TiltShineCard>
   int? _activePointer;
   bool _hovering = false;
   bool _spinning = false;
+  bool _focused = false;
+  bool _notifyScheduled = false;
+
+  // The scrollables around the card and their offsets when the finger that
+  // tilts it went down.
+  final List<(ScrollPosition, double)> _scrolling = [];
 
   bool get _frozen => widget.controller?.isFrozen ?? false;
 
@@ -162,6 +206,7 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   @override
   void dispose() {
+    _unwatchScrolling();
     _detach(widget.controller);
     _motion.dispose();
     _presence.dispose();
@@ -185,9 +230,27 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (controller != null) detachTiltHost(controller, this);
   }
 
+  /// Tells the controller's listeners that the card moved, once per frame.
+  ///
+  /// Tilt, presence and spin animations tick in the same frame, so while
+  /// tickers run the notification is deferred to a microtask, which still
+  /// runs before that frame builds. Changes outside a frame, such as
+  /// `setTilt(animate: false)`, notify immediately.
   void _notifyController() {
     final controller = widget.controller;
-    if (controller != null) notifyTiltHostChanged(controller);
+    if (controller == null) return;
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.transientCallbacks) {
+      notifyTiltHostChanged(controller);
+      return;
+    }
+    if (_notifyScheduled) return;
+    _notifyScheduled = true;
+    scheduleMicrotask(() {
+      _notifyScheduled = false;
+      final current = widget.controller;
+      if (mounted && current != null) notifyTiltHostChanged(current);
+    });
   }
 
   void _animateTo(Offset target, Duration duration, Curve curve) {
@@ -235,7 +298,7 @@ class _TiltShineCardState extends State<TiltShineCard>
   }
 
   void _release() {
-    _presence.reverse();
+    if (!_focused) _presence.reverse();
     if (_frozen) return;
     if (widget.tilt.resetOnRelease) {
       _animateTo(
@@ -254,6 +317,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     }
     if (_activePointer != null) return;
     _activePointer = event.pointer;
+    _watchScrolling();
     _track(event.localPosition);
   }
 
@@ -269,6 +333,44 @@ class _TiltShineCardState extends State<TiltShineCard>
   void _onPointerEnd(PointerEvent event) {
     if (event.pointer != _activePointer) return;
     _activePointer = null;
+    _unwatchScrolling();
+    _release();
+  }
+
+  // A finger that starts on the card and then scrolls a list around it
+  // belongs to the list: stop tilting toward it. A list alone in the gesture
+  // arena reports a drag as soon as the finger lands, so what counts is the
+  // list actually moving, by more than a touch slop.
+
+  void _watchScrolling() {
+    _unwatchScrolling();
+    var scrollable = context.findAncestorStateOfType<ScrollableState>();
+    while (scrollable != null) {
+      final position = scrollable.position;
+      if (position.hasPixels) {
+        position.addListener(_onAncestorScroll);
+        _scrolling.add((position, position.pixels));
+      }
+      scrollable = scrollable.context
+          .findAncestorStateOfType<ScrollableState>();
+    }
+  }
+
+  void _unwatchScrolling() {
+    for (final (position, _) in _scrolling) {
+      position.removeListener(_onAncestorScroll);
+    }
+    _scrolling.clear();
+  }
+
+  void _onAncestorScroll() {
+    if (_activePointer == null) return;
+    final scrolled = _scrolling.any(
+      (s) => s.$1.hasPixels && (s.$1.pixels - s.$2).abs() > kTouchSlop,
+    );
+    if (!scrolled) return;
+    _activePointer = null;
+    _unwatchScrolling();
     _release();
   }
 
@@ -284,6 +386,42 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (!_hovering) return;
     _hovering = false;
     if (_activePointer == null) _release();
+  }
+
+  // ---- Keyboard and accessibility ----
+
+  /// Turns the card over, instantly when motion should be reduced.
+  void _flip() {
+    animateSpinTo(
+      TiltMath.nearestFace(_spin.value) + 180,
+      duration: _reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 700),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (widget.back == null || event is! KeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space) {
+      _flip();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _onFocusChange(bool focused) {
+    _focused = focused;
+    if (focused) {
+      _presence.forward();
+    } else if (!_hovering && _activePointer == null) {
+      _presence.reverse();
+    }
   }
 
   // ---- Spin ----
@@ -391,8 +529,9 @@ class _TiltShineCardState extends State<TiltShineCard>
   void handleFreezeChanged(bool frozen, {required bool reset}) {
     if (frozen) {
       _activePointer = null;
+      _unwatchScrolling();
       _spinning = false;
-      _presence.reverse();
+      if (!_focused) _presence.reverse();
     } else if (reset && widget.tilt.resetOnRelease) {
       _animateTo(
         Offset.zero,
@@ -438,12 +577,20 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   @override
   Widget build(BuildContext context) {
-    final front = KeyedSubtree(key: _childKey, child: widget.child);
+    // Each face paints into its own layer, so moving the card repaints only
+    // the transform and the shine, not the content.
+    final front = KeyedSubtree(
+      key: _childKey,
+      child: RepaintBoundary(child: widget.child),
+    );
     final back = widget.back == null
         ? null
-        : KeyedSubtree(key: _backKey, child: widget.back!);
+        : KeyedSubtree(
+            key: _backKey,
+            child: RepaintBoundary(child: widget.back),
+          );
     final spinEnabled = widget.spin != null;
-    return MouseRegion(
+    final card = MouseRegion(
       onHover: _onHover,
       onExit: _onExit,
       child: GestureDetector(
@@ -467,6 +614,23 @@ class _TiltShineCardState extends State<TiltShineCard>
         ),
       ),
     );
+    return Semantics(
+      container: true,
+      label: widget.semanticLabel,
+      customSemanticsActions: back == null
+          ? null
+          : {CustomSemanticsAction(label: widget.flipActionLabel): _flip},
+      child: Focus(
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus && widget.focusable,
+        canRequestFocus: widget.focusable,
+        skipTraversal: !widget.focusable,
+        includeSemantics: widget.focusable,
+        onKeyEvent: _onKey,
+        onFocusChange: _onFocusChange,
+        child: card,
+      ),
+    );
   }
 
   static final Matrix4 _mirror = Matrix4.rotationY(math.pi);
@@ -482,7 +646,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        Visibility.maintain(
+        _Face(
           visible: frontVisible,
           child: Transform(
             alignment: Alignment.center,
@@ -491,7 +655,7 @@ class _TiltShineCardState extends State<TiltShineCard>
           ),
         ),
         Positioned.fill(
-          child: Visibility.maintain(
+          child: _Face(
             visible: back != null && showsBack,
             child: Transform(
               alignment: Alignment.center,
@@ -518,13 +682,14 @@ class _TiltShineCardState extends State<TiltShineCard>
       child: _buildFaces(front, back, frame.showsBack),
     );
 
-    if (widget.shine.type != ShineType.none) {
-      card = ShaderMask(
-        blendMode: widget.shine.effectiveBlendMode,
-        shaderCallback: (bounds) => shineShader(bounds, frame),
-        child: card,
-      );
-    }
+    // Always in the tree, so the faces keep their state when the shine
+    // fades in or out; it adds no layer while nothing shows.
+    card = ShineMask(
+      active: shineVisible(frame),
+      blendMode: widget.shine.effectiveBlendMode,
+      shaderCallback: (bounds) => shineShader(bounds, frame),
+      child: card,
+    );
 
     if (widget.clipBehavior != Clip.none) {
       card = ClipRRect(
@@ -558,4 +723,24 @@ class _TiltShineCardState extends State<TiltShineCard>
       child: card,
     );
   }
+}
+
+/// One face of the card. A hidden face keeps its size and state, but is not
+/// painted, hit-tested, focused or read by screen readers.
+class _Face extends StatelessWidget {
+  const _Face({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+    visible: visible,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    // Newer Flutter versions exclude focus here too, but not all that this
+    // package supports.
+    child: ExcludeFocus(excluding: !visible, child: child),
+  );
 }

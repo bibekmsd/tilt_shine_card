@@ -66,8 +66,8 @@ class _TiltShineState extends State<TiltShine>
   @override
   Widget build(BuildContext context) {
     final frame = TiltScope.of(context);
-    if (widget.shine.type == ShineType.none) return widget.child;
-    return ShaderMask(
+    return ShineMask(
+      active: shineVisible(frame),
       blendMode: widget.shine.blendMode ?? BlendMode.srcATop,
       shaderCallback: (bounds) => shineShader(bounds, frame),
       child: widget.child,

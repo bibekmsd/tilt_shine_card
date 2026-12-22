@@ -178,8 +178,13 @@ TiltShineCard(
 ```
 
 Without a `back`, the front is shown on both sides. Spinning claims only
-horizontal drags, so a card in a vertical `ListView` still scrolls. The shine
-sweeps across the surface as the card turns.
+horizontal drags, so a card in a vertical `ListView` still scrolls. A
+horizontal two-finger swipe on a trackpad spins the card too; a vertical one
+scrolls the list. The shine sweeps across the surface as the card turns.
+
+A finger that lands on a card tilts it. If it then scrolls a list around the
+card (any enclosing `Scrollable`, including outer ones), the card lets go and
+levels out.
 
 From code:
 
@@ -191,6 +196,28 @@ controller.spinTo(180);
 controller.spin;          // current angle in degrees
 controller.showsBack;     // which face is visible
 ```
+
+## Accessibility and keyboard
+
+A card with a `back` offers a **Flip card** action to screen readers. The
+card is one node in the semantics tree, read with the text of the face that
+is showing; the hidden face is skipped and does not receive taps.
+
+```dart
+TiltShineCard(
+  semanticLabel: 'Membership card',   // read before the face's text
+  flipActionLabel: 'Flip card',       // translate for your app
+  focusable: true,                    // opt in to keyboard focus
+  back: const MyCardBack(),
+  child: const MyCustomCard(),
+)
+```
+
+Cards do not take keyboard focus unless you set `focusable`, so they do not
+become tab stops in layouts that do not expect them. A focused card lifts
+as if hovered, and Enter or Space flips it when it has a `back`. Pass a
+`focusNode` to manage focus yourself. With the platform's reduce-motion
+setting on, flips are instant.
 
 ## Parallax layers
 
@@ -297,6 +324,31 @@ SensorTilt(
 
 You can also feed your own readings to
 `controller.setTilt(tilt, animate: false, source: TiltSource.sensor)`.
+
+## Performance: many cards in a grid
+
+A card costs little while it is idle, and only the parts that move are
+repainted while it tilts:
+
+- Each face paints into its own layer, so tilting or spinning repaints the
+  transform and the shine, not your content.
+- The shine adds a compositing layer only while it is visible. With
+  `alwaysVisible: false` (the default for glare and metallic) idle cards
+  have none.
+- The controller notifies its listeners at most once per frame while the
+  card moves.
+
+For long lists or grids:
+
+- Build them lazily (`ListView.builder`, `GridView.builder`) so cards off
+  screen are disposed.
+- The shader effects (holographic, cosmos, galaxy, etched) cost more GPU
+  time per pixel than the gradients. On low-end devices or for many cards
+  at once, prefer glare or metallic, or pass `useShader: false` to use the
+  gradient fallback.
+- `alwaysVisible: true` and large shadow blurs keep work going on every
+  card. Use them on the few cards that need them.
+- Only give a card a `TiltShineController` if you need one.
 
 ## Companion packages
 

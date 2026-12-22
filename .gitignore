@@ -26,3 +26,6 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 build/
 .env*
+
+# Golden test failure output
+test/goldens/failures/

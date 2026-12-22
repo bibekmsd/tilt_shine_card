@@ -1,0 +1,3 @@
+# Reference images for the golden tests; not needed by package users.
+goldens/
+failures/

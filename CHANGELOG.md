@@ -29,6 +29,24 @@
   release builds, and throw a `StateError` if the card cannot be painted.
 * The card's front keeps the same position in the tree when `back` is added
   or removed.
+* Fix: the hidden face no longer receives taps or keyboard focus, or
+  shows up in the semantics tree. Before, a `back` lay invisibly over the front and took
+  its taps.
+* Accessibility: a card with a `back` offers a "Flip card" custom
+  semantics action (`flipActionLabel`). New `semanticLabel`. The card is
+  now its own node in the semantics tree, read with the text of its
+  visible face.
+* Keyboard: `focusable` (off by default), `focusNode` and `autofocus`. A
+  focused card lifts as if hovered; Enter or Space flips it.
+* A finger that starts on a card and then scrolls an enclosing list stops
+  tilting the card.
+* Trackpads: a horizontal two-finger swipe spins the card, a vertical one
+  scrolls the list (now tested and documented).
+* Performance: each face paints into its own layer, so moving the card no
+  longer repaints its content. The shine adds no layer while invisible
+  and reuses its shader when nothing changed. Controller listeners are
+  notified at most once per frame while the card animates; immediate
+  changes such as `setTilt(animate: false)` still notify at once.
 
 ## 0.1.1
 

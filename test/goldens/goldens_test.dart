@@ -1,0 +1,254 @@
+// Pixel tests for the look of the card. They contain no text, so fonts do
+// not matter, and compare with a tolerance (see flutter_test_config.dart).
+//
+// The shaders' sparkles come from sin-based hashes, which can land on other
+// pixels on other CPUs, so the goldens are recorded on, and only run on,
+// macOS (arm64, like GitHub's macos-latest runners). CI runs them in their
+// own job on Flutter stable. Update them with
+// `flutter test --update-goldens test/goldens`.
+@Tags(['golden'])
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tilt_shine_card/src/effects/shader_programs.dart';
+import 'package:tilt_shine_card/tilt_shine_card.dart';
+
+final _skip = !Platform.isMacOS;
+
+const _sceneKey = Key('scene');
+const _tilt = Offset(0.55, -0.35);
+
+/// A card face made of shapes and gradients only.
+class _Face extends StatelessWidget {
+  const _Face({this.back = false});
+
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: back
+            ? const [Color(0xFF263238), Color(0xFF00695C)]
+            : const [Color(0xFF1A237E), Color(0xFF6A1B9A)],
+      ),
+    ),
+    child: Stack(
+      children: [
+        Positioned(
+          left: 16,
+          top: 16,
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: back ? BoxShape.rectangle : BoxShape.circle,
+              color: const Color(0xFFFFC107),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 20,
+          child: Container(height: 14, color: const Color(0xCCFFFFFF)),
+        ),
+        Positioned(
+          left: 16,
+          bottom: 44,
+          child: Container(width: 60, height: 8, color: Colors.white54),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StripeEffect extends ShineEffect {
+  @override
+  Shader createShader(
+    Rect bounds,
+    TiltFrame frame,
+    ShineConfig config,
+    double opacity,
+  ) => LinearGradient(
+    begin: Alignment(-1, frame.light.dy - 0.3),
+    end: Alignment(1, frame.light.dy + 0.3),
+    colors: [
+      const Color(0x00FFFFFF),
+      Color.fromRGBO(255, 255, 255, opacity),
+      const Color(0x00FFFFFF),
+    ],
+  ).createShader(bounds);
+}
+
+Future<void> _pumpScene(
+  WidgetTester tester,
+  TiltShineCard Function(TiltShineController controller) card, {
+  Offset tilt = _tilt,
+  double spin = 0,
+}) async {
+  tester.view
+    ..physicalSize = const Size(200, 260)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final controller = TiltShineController(initialTilt: tilt);
+  controller.spinTo(spin, animate: false);
+  await tester.pumpWidget(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(
+        key: _sceneKey,
+        child: ColoredBox(
+          color: const Color(0xFF303030),
+          child: Center(
+            child: SizedBox(width: 140, height: 200, child: card(controller)),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> _expectScene(String name) =>
+    expectLater(find.byKey(_sceneKey), matchesGoldenFile('goldens/$name.png'));
+
+/// A golden test, skipped off macOS.
+void _golden(String description, WidgetTesterCallback callback) =>
+    testWidgets(description, callback, skip: _skip);
+
+void main() {
+  tearDown(ShaderPrograms.reset);
+
+  const shaderTypes = {
+    'holographic': ShineConfig.holographic(),
+    'cosmos': ShineConfig.cosmos(),
+    'galaxy': ShineConfig.galaxy(),
+    'etched': ShineConfig.etched(),
+  };
+
+  group('shine', () {
+    final plain = {
+      'glare': const ShineConfig(intensity: 0.6),
+      'metallic': const ShineConfig(type: ShineType.metallic),
+      'custom': const ShineConfig.custom(_StripeEffect.new, intensity: 0.7),
+    };
+    for (final MapEntry(key: name, value: config) in plain.entries) {
+      _golden(name, (tester) async {
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c,
+            shine: config.copyWith(alwaysVisible: true),
+            child: const _Face(),
+          ),
+        );
+        await _expectScene('shine_$name');
+      });
+    }
+
+    for (final MapEntry(key: name, value: config) in shaderTypes.entries) {
+      _golden('$name (shader)', (tester) async {
+        final program = await tester.runAsync(() => ShaderPrograms.load(name));
+        expect(program, isNotNull);
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c,
+            shine: config.copyWith(alwaysVisible: true),
+            child: const _Face(),
+          ),
+        );
+        await _expectScene('shine_${name}_shader');
+      });
+
+      _golden('$name (gradient fallback)', (tester) async {
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c,
+            shine: config.copyWith(alwaysVisible: true, useShader: false),
+            child: const _Face(),
+          ),
+        );
+        await _expectScene('shine_${name}_fallback');
+      });
+    }
+  });
+
+  _golden('shadow follows the tilt', (tester) async {
+    await _pumpScene(
+      tester,
+      (c) => TiltShineCard(
+        controller: c,
+        shine: ShineConfig.none,
+        shadow: const ShadowConfig(
+          color: Color(0xCC000000),
+          blurRadius: 12,
+          maxShift: 14,
+        ),
+        child: const _Face(),
+      ),
+      tilt: const Offset(0.8, 0.6),
+    );
+    await _expectScene('shadow');
+  });
+
+  _golden('back face', (tester) async {
+    await _pumpScene(
+      tester,
+      (c) => TiltShineCard(
+        controller: c,
+        shine: ShineConfig.none,
+        back: const _Face(back: true),
+        child: const _Face(),
+      ),
+      tilt: Offset.zero,
+      spin: 200,
+    );
+    await _expectScene('back_face');
+  });
+
+  _golden('TiltParallax layers', (tester) async {
+    await _pumpScene(
+      tester,
+      (c) => TiltShineCard(
+        controller: c,
+        shine: ShineConfig.none,
+        child: const Stack(
+          fit: StackFit.expand,
+          children: [
+            _Face(),
+            Center(
+              child: TiltParallax(
+                depth: 18,
+                child: SizedBox.square(
+                  dimension: 50,
+                  child: ColoredBox(color: Color(0xFF00E5FF)),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment(0.6, -0.6),
+              child: TiltParallax(
+                depth: -10,
+                scale: 1.2,
+                child: SizedBox.square(
+                  dimension: 24,
+                  child: ColoredBox(color: Color(0xFFFF4081)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      tilt: const Offset(1, 0.5),
+    );
+    await _expectScene('parallax');
+  });
+}

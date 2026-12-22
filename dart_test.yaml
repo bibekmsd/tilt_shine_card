@@ -1,0 +1,3 @@
+tags:
+  golden:
+    description: Pixel comparisons. CI runs them on one Flutter version.

@@ -211,6 +211,8 @@ class _PlaygroundState extends State<Playground> {
               borderRadius: BorderRadius.circular(design.radius),
               spin: const SpinConfig(),
               back: design.back,
+              // Tab to the card, then Enter or Space flips it.
+              focusable: true,
               child: design.front,
             ),
           ),
