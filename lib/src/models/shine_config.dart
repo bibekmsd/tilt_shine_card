@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../effects/shine_effect.dart';
+
 /// The kind of light effect painted over a card.
 enum ShineType {
   /// No light effect.
@@ -16,9 +18,13 @@ enum ShineType {
   /// Iridescent rainbow foil. Uses a GLSL fragment shader when available and
   /// falls back to gradients elsewhere.
   holographic,
+
+  /// Your own [ShineEffect], created by [ShineConfig.effect]. See
+  /// [ShineConfig.custom].
+  custom,
 }
 
-/// Describes the light effect painted over a [TiltShineCard] or [TiltShine].
+/// Describes the light effect painted over a `TiltShineCard` or `TiltShine`.
 @immutable
 class ShineConfig {
   /// Creates a shine configuration.
@@ -31,9 +37,14 @@ class ShineConfig {
     this.stripeWidth = 0.35,
     this.useShader = true,
     this.alwaysVisible = false,
+    this.effect,
   }) : assert(intensity >= 0 && intensity <= 1),
        assert(size > 0),
-       assert(stripeWidth > 0);
+       assert(stripeWidth > 0),
+       assert(
+         (type == ShineType.custom) == (effect != null),
+         'Give an effect exactly when type is ShineType.custom.',
+       );
 
   /// A white glare that follows the pointer.
   ShineConfig.glare({
@@ -78,6 +89,39 @@ class ShineConfig {
          intensity: intensity,
          colors: colors,
          useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Paints your own [ShineEffect].
+  ///
+  /// [effect] creates the effect. Each card or `TiltShine` calls it once,
+  /// owns the result and disposes it, so a config can be shared by many
+  /// cards. Pass a constructor or a static function, not a closure created
+  /// in `build`: configs are compared with `==`, and a new closure is a
+  /// different factory, which makes the card replace its effect.
+  ///
+  /// ```dart
+  /// const ShineConfig.custom(ScanlineEffect.new, intensity: 0.6)
+  /// ```
+  ///
+  /// The other fields are handed to [ShineEffect.createShader]; the effect
+  /// decides which ones it uses.
+  const ShineConfig.custom(
+    ShineEffect Function() effect, {
+    double intensity = 0.4,
+    List<Color>? colors,
+    BlendMode? blendMode,
+    double size = 0.8,
+    double stripeWidth = 0.35,
+    bool alwaysVisible = false,
+  }) : this(
+         type: ShineType.custom,
+         effect: effect,
+         intensity: intensity,
+         colors: colors,
+         blendMode: blendMode,
+         size: size,
+         stripeWidth: stripeWidth,
          alwaysVisible: alwaysVisible,
        );
 
@@ -135,6 +179,10 @@ class ShineConfig {
   /// touched. When `true`, it is always visible and only moves with the tilt.
   final bool alwaysVisible;
 
+  /// Creates the effect for [ShineType.custom]; `null` for every other type.
+  /// See [ShineConfig.custom].
+  final ShineEffect Function()? effect;
+
   /// The colours to paint with, falling back to the defaults of [type].
   List<Color> get effectiveColors {
     final c = colors;
@@ -142,6 +190,7 @@ class ShineConfig {
     switch (type) {
       case ShineType.none:
       case ShineType.glare:
+      case ShineType.custom:
         return const [Color(0xFFFFFFFF)];
       case ShineType.metallic:
         return silverColors;
@@ -156,6 +205,7 @@ class ShineConfig {
     switch (type) {
       case ShineType.none:
       case ShineType.glare:
+      case ShineType.custom:
         return BlendMode.srcATop;
       case ShineType.metallic:
         return BlendMode.screen;
@@ -165,25 +215,36 @@ class ShineConfig {
   }
 
   /// Returns a copy with the given fields replaced.
+  ///
+  /// [clearColors] and [clearBlendMode] reset those fields to `null`, so the
+  /// defaults of [type] apply again; they win over [colors] and [blendMode].
+  ///
+  /// Giving an [effect] without a [type] makes the copy [ShineType.custom].
+  /// Changing [type] to anything else drops the effect.
   ShineConfig copyWith({
     ShineType? type,
     double? intensity,
     List<Color>? colors,
+    bool clearColors = false,
     BlendMode? blendMode,
+    bool clearBlendMode = false,
     double? size,
     double? stripeWidth,
     bool? useShader,
     bool? alwaysVisible,
+    ShineEffect Function()? effect,
   }) {
+    final newType = type ?? (effect != null ? ShineType.custom : this.type);
     return ShineConfig(
-      type: type ?? this.type,
+      type: newType,
       intensity: intensity ?? this.intensity,
-      colors: colors ?? this.colors,
-      blendMode: blendMode ?? this.blendMode,
+      colors: clearColors ? null : (colors ?? this.colors),
+      blendMode: clearBlendMode ? null : (blendMode ?? this.blendMode),
       size: size ?? this.size,
       stripeWidth: stripeWidth ?? this.stripeWidth,
       useShader: useShader ?? this.useShader,
       alwaysVisible: alwaysVisible ?? this.alwaysVisible,
+      effect: newType == ShineType.custom ? (effect ?? this.effect) : null,
     );
   }
 
@@ -197,7 +258,8 @@ class ShineConfig {
       other.size == size &&
       other.stripeWidth == stripeWidth &&
       other.useShader == useShader &&
-      other.alwaysVisible == alwaysVisible;
+      other.alwaysVisible == alwaysVisible &&
+      other.effect == effect;
 
   @override
   int get hashCode => Object.hash(
@@ -209,5 +271,6 @@ class ShineConfig {
     stripeWidth,
     useShader,
     alwaysVisible,
+    effect,
   );
 }

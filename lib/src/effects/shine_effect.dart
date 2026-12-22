@@ -8,14 +8,51 @@ import 'holographic_effect.dart';
 /// Paints a light effect for a given tilt.
 ///
 /// Effects return a [Shader] that is composited over the card's content with
-/// [ShineConfig.effectiveBlendMode]. Implement this class to add your own.
+/// [ShineConfig.effectiveBlendMode].
+///
+/// To add your own, extend this class and pass a factory to
+/// [ShineConfig.custom]:
+///
+/// ```dart
+/// class ScanlineEffect extends ShineEffect {
+///   @override
+///   Shader createShader(Rect bounds, TiltFrame frame, ShineConfig config,
+///       double opacity) {
+///     return LinearGradient(
+///       begin: Alignment(0, frame.light.dy - 0.2),
+///       end: Alignment(0, frame.light.dy + 0.2),
+///       colors: [
+///         const Color(0x00FFFFFF),
+///         Color.fromRGBO(255, 255, 255, opacity),
+///         const Color(0x00FFFFFF),
+///       ],
+///     ).createShader(bounds);
+///   }
+/// }
+///
+/// TiltShineCard(
+///   shine: const ShineConfig.custom(ScanlineEffect.new),
+///   child: ...,
+/// )
+/// ```
+///
+/// Each card creates its own instance and calls [dispose] when the card is
+/// removed or its [ShineConfig] changes to another effect, so an effect may
+/// hold resources such as a `FragmentShader`.
 abstract class ShineEffect {
   /// Const constructor for subclasses.
   const ShineEffect();
 
-  /// Returns the built-in effect for [type].
+  /// Creates the effect for [config]: [ShineConfig.effect] for
+  /// [ShineType.custom], otherwise the built-in effect for its type.
+  static ShineEffect forConfig(ShineConfig config) =>
+      config.effect?.call() ?? forType(config.type);
+
+  /// Returns the built-in effect for [type]. [ShineType.custom] has no
+  /// built-in effect and returns a [NoShineEffect]; use [forConfig].
   static ShineEffect forType(ShineType type) {
     switch (type) {
+      case ShineType.custom:
       case ShineType.none:
         return const NoShineEffect();
       case ShineType.glare:

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// A [RepaintBoundary] that can capture content painted outside its bounds,
@@ -17,13 +18,50 @@ class CaptureBoundary extends SingleChildRenderObjectWidget {
 
 /// Render object of [CaptureBoundary].
 class RenderCaptureBoundary extends RenderRepaintBoundary {
+  // Tracked here because [debugNeedsPaint] only works in debug builds.
+  bool _paintPending = true;
+
+  /// Whether a change has not been painted yet, so the layer is stale.
+  bool get paintPending => _paintPending;
+
+  @override
+  void markNeedsPaint() {
+    _paintPending = true;
+    super.markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    _paintPending = false;
+  }
+
+  /// How long [capture] waits for a pending frame. Frames stop while the
+  /// app is in the background, so the wait must end.
+  static const Duration frameTimeout = Duration(seconds: 1);
+
   /// Captures the boundary's layer, grown by [padding] on every side.
+  ///
+  /// If a change has not been painted yet, or a frame is already scheduled
+  /// (for example by a child with its own repaint boundary), waits for that
+  /// frame first, so the image never shows an earlier state. Throws a
+  /// [StateError] if the card is still not painted after [frameTimeout], for
+  /// example because the app is in the background or the card is offstage.
   Future<ui.Image> capture({
     double pixelRatio = 1,
     EdgeInsets padding = EdgeInsets.zero,
-  }) {
-    assert(!debugNeedsPaint, 'Capture after the card has been painted.');
-    final layer = this.layer! as OffsetLayer;
+  }) async {
+    final scheduler = SchedulerBinding.instance;
+    if (_paintPending || scheduler.hasScheduledFrame) {
+      scheduler.scheduleFrame();
+      await scheduler.endOfFrame.timeout(frameTimeout, onTimeout: () {});
+    }
+    final layer = this.layer;
+    if (_paintPending || !attached || layer is! OffsetLayer) {
+      throw StateError(
+        'The card could not be painted, so it was not captured.',
+      );
+    }
     return layer.toImage(
       padding.inflateRect(Offset.zero & size),
       pixelRatio: pixelRatio,

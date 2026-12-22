@@ -125,20 +125,18 @@ class _TiltShineCardState extends State<TiltShineCard>
   @override
   void initState() {
     super.initState();
-    _tilt = ValueNotifier(widget.controller?.tilt ?? Offset.zero)
-      ..addListener(_notifyController);
+    _tilt = ValueNotifier(Offset.zero)..addListener(_notifyController);
     _motion = AnimationController(vsync: this)..addListener(_onMotionTick);
     _presence = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 180),
       reverseDuration: widget.tilt.resetDuration,
     )..addListener(_notifyController);
-    _spin = AnimationController.unbounded(
-      vsync: this,
-      value: widget.controller?.spin ?? 0,
-    )..addListener(_notifyController);
+    _spin = AnimationController.unbounded(vsync: this)
+      ..addListener(_notifyController);
     _repaint = Listenable.merge([_tilt, _presence, _spin]);
-    widget.controller?.attach(this);
+    // Applies the controller's stored tilt, spin and frozen state.
+    _attach(widget.controller);
     syncShineEffect();
   }
 
@@ -146,8 +144,9 @@ class _TiltShineCardState extends State<TiltShineCard>
   void didUpdateWidget(TiltShineCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.detach(this);
-      widget.controller?.attach(this);
+      _detach(oldWidget.controller);
+      // The new controller's stored tilt, spin and frozen state win.
+      _attach(widget.controller);
     }
     _presence.reverseDuration = widget.tilt.resetDuration;
     if (oldWidget.tilt.axis != widget.tilt.axis ||
@@ -163,7 +162,7 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   @override
   void dispose() {
-    widget.controller?.detach(this);
+    _detach(widget.controller);
     _motion.dispose();
     _presence.dispose();
     _spin.dispose();
@@ -178,7 +177,18 @@ class _TiltShineCardState extends State<TiltShineCard>
     _tilt.value = Offset.lerp(_from, _to, t)!;
   }
 
-  void _notifyController() => widget.controller?.handleHostChanged();
+  void _attach(TiltShineController? controller) {
+    if (controller != null) attachTiltHost(controller, this);
+  }
+
+  void _detach(TiltShineController? controller) {
+    if (controller != null) detachTiltHost(controller, this);
+  }
+
+  void _notifyController() {
+    final controller = widget.controller;
+    if (controller != null) notifyTiltHostChanged(controller);
+  }
 
   void _animateTo(Offset target, Duration duration, Curve curve) {
     _motion.stop();
@@ -361,7 +371,21 @@ class _TiltShineCardState extends State<TiltShineCard>
     Offset tilt, {
     required Duration duration,
     required Curve curve,
-  }) => _animateTo(tilt, duration, curve);
+    required TiltSource source,
+  }) {
+    final config = widget.tilt;
+    var t = switch (config.axis) {
+      TiltAxis.both => tilt,
+      TiltAxis.horizontal => Offset(tilt.dx, 0),
+      TiltAxis.vertical => Offset(0, tilt.dy),
+    };
+    if (source == TiltSource.sensor) {
+      // Sensors are input, like touch.
+      if (_frozen || _spinning || _reduceMotion) return;
+      if (config.invert) t = -t;
+    }
+    _animateTo(t, duration, curve);
+  }
 
   @override
   void handleFreezeChanged(bool frozen, {required bool reset}) {
@@ -448,27 +472,31 @@ class _TiltShineCardState extends State<TiltShineCard>
   static final Matrix4 _mirror = Matrix4.rotationY(math.pi);
 
   /// Shows [front] or [back] depending on the spin. Faces seen from behind
-  /// are mirrored back so they read correctly. The tree shape never changes,
-  /// so both faces keep their state.
+  /// are mirrored back so they read correctly. The tree has the same shape
+  /// with or without a back, and whichever way the card faces, so both faces
+  /// keep their state when the spin or [TiltShineCard.back] changes.
   Widget _buildFaces(Widget front, Widget? back, bool showsBack) {
-    if (back == null) {
-      return Transform(
-        alignment: Alignment.center,
-        transform: showsBack ? _mirror : Matrix4.identity(),
-        child: front,
-      );
-    }
+    // Without a back, the front shows on both sides.
+    final frontVisible = back == null || !showsBack;
+    final mirrorFront = back == null && showsBack;
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        Visibility.maintain(visible: !showsBack, child: front),
+        Visibility.maintain(
+          visible: frontVisible,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: mirrorFront ? _mirror : Matrix4.identity(),
+            child: front,
+          ),
+        ),
         Positioned.fill(
           child: Visibility.maintain(
-            visible: showsBack,
+            visible: back != null && showsBack,
             child: Transform(
               alignment: Alignment.center,
               transform: _mirror,
-              child: back,
+              child: back ?? const SizedBox.shrink(),
             ),
           ),
         ),

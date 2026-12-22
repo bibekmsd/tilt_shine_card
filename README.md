@@ -114,6 +114,41 @@ shaders are unavailable, or with `useShader: false`, it falls back to a
 gradient that uses all of your colours. Everything is bundled: the package
 works offline and makes no network requests.
 
+### Your own effect
+
+Extend `ShineEffect` and pass its constructor to `ShineConfig.custom`. Each
+card creates its own instance and disposes it, so the effect may hold
+resources such as a `FragmentShader`.
+
+```dart
+class ScanlineEffect extends ShineEffect {
+  @override
+  Shader createShader(Rect bounds, TiltFrame frame, ShineConfig config,
+      double opacity) {
+    return LinearGradient(
+      begin: Alignment(0, frame.light.dy - 0.2),
+      end: Alignment(0, frame.light.dy + 0.2),
+      colors: [
+        Colors.transparent,
+        Colors.white.withValues(alpha: opacity),
+        Colors.transparent,
+      ],
+    ).createShader(bounds);
+  }
+}
+
+TiltShineCard(
+  shine: const ShineConfig.custom(ScanlineEffect.new, intensity: 0.6),
+  child: MyCustomCard(),
+)
+```
+
+Pass a constructor or static function rather than a closure created in
+`build`, so configs stay equal between builds.
+
+To reset `colors` or `blendMode` to the defaults, use
+`config.copyWith(clearColors: true, clearBlendMode: true)`.
+
 ## Swipe to spin
 
 Swipe sideways to spin the card around like a real card in your hand. It
@@ -209,6 +244,15 @@ controller.angles;   // (x: .., y: ..)
 controller.addListener(() { /* fires as the card moves */ });
 ```
 
+The card's `TiltConfig.axis` applies to `setTilt` and `setAngles`. Values
+set before the card is built are kept and applied when it attaches.
+
+Pass `source: TiltSource.sensor` for continuous input such as motion
+sensors. Like touch, sensor tilt is then reversed by `TiltConfig.invert`,
+ignored while the card is frozen, and ignored while the system's reduce
+motion setting is on. Calls from your code (the default,
+`TiltSource.programmatic`) always apply.
+
 ### Export as PNG
 
 `capturePng` captures the card **in its current perspective**, including its
@@ -241,7 +285,8 @@ SensorTilt(
 )
 ```
 
-You can also feed your own readings to `controller.setTilt(tilt, animate: false)`.
+You can also feed your own readings to
+`controller.setTilt(tilt, animate: false, source: TiltSource.sensor)`.
 
 ## Companion packages
 

@@ -65,4 +65,30 @@ void main() {
     const s = ShadowConfig(offset: Offset(0, 10), maxShift: 10);
     expect(s.toBoxShadow(const Offset(1, 0)).offset, const Offset(-10, 10));
   });
+
+  test('ShineConfig.copyWith can clear colours and blend mode', () {
+    const config = ShineConfig(
+      type: ShineType.metallic,
+      colors: [Color(0xFF112233)],
+      blendMode: BlendMode.multiply,
+    );
+
+    final cleared = config.copyWith(clearColors: true, clearBlendMode: true);
+    expect(cleared.colors, isNull);
+    expect(cleared.blendMode, isNull);
+    expect(cleared.effectiveColors, ShineConfig.silverColors);
+    expect(cleared.effectiveBlendMode, BlendMode.screen);
+    expect(cleared, const ShineConfig(type: ShineType.metallic));
+
+    // Clearing wins over a value given in the same call.
+    final stillCleared = config.copyWith(
+      colors: const [Color(0xFF000000)],
+      clearColors: true,
+    );
+    expect(stillCleared.colors, isNull);
+
+    // Without the flags, values are kept.
+    expect(config.copyWith(intensity: 0.9).colors, config.colors);
+    expect(config.copyWith(intensity: 0.9).blendMode, BlendMode.multiply);
+  });
 }

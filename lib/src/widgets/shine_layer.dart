@@ -6,10 +6,11 @@ import '../models/shine_config.dart';
 import 'tilt_scope.dart';
 
 /// Manages a [ShineEffect] for a [State]: creates it for the current
-/// [ShineConfig], loads the holographic shader on demand and disposes it.
+/// [ShineConfig] (calling [ShineConfig.effect] for custom effects), loads the holographic shader on demand and disposes it.
 mixin ShineEffectStateMixin<T extends StatefulWidget> on State<T> {
   ShineEffect? _effect;
   ShineType? _effectType;
+  ShineEffect Function()? _effectFactory;
 
   /// The configuration the effect should follow.
   ShineConfig get shineConfig;
@@ -17,10 +18,11 @@ mixin ShineEffectStateMixin<T extends StatefulWidget> on State<T> {
   /// Call from [initState] and [didUpdateWidget].
   void syncShineEffect() {
     final config = shineConfig;
-    if (_effectType != config.type) {
+    if (_effectType != config.type || _effectFactory != config.effect) {
       _effect?.dispose();
-      _effect = ShineEffect.forType(config.type);
+      _effect = ShineEffect.forConfig(config);
       _effectType = config.type;
+      _effectFactory = config.effect;
     }
     if (config.type == ShineType.holographic &&
         config.useShader &&

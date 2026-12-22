@@ -2,7 +2,8 @@
 /// effects, parallax layers and image export.
 library;
 
-export 'src/controllers/tilt_controller.dart' show TiltShineController;
+export 'src/controllers/tilt_controller.dart'
+    show TiltShineController, TiltSource;
 export 'src/effects/holographic_effect.dart'
     show HolographicEffect, HolographicShader;
 export 'src/effects/parallax_effect.dart' show TiltParallax;

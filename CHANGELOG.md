@@ -1,3 +1,28 @@
+## Unreleased
+
+* **Breaking:** `TiltShineController.attach`, `detach` and
+  `handleHostChanged` are no longer public. They were only meant for the
+  card.
+* **Breaking:** new `ShineType.custom` value; exhaustive `switch`es over
+  `ShineType` need a case for it.
+* **Breaking:** `setTilt` and `setAngles` now follow the card's
+  `TiltConfig.axis`, as touch input does.
+* `ShineConfig.custom(factory)` paints your own `ShineEffect`. Each card
+  creates and disposes its own instance. `ShineEffect.forConfig` added.
+* `TiltSource`: pass `source: TiltSource.sensor` to `setTilt` or
+  `setAngles` for sensor input, which then follows `TiltConfig.invert`,
+  `respectReducedMotion` and freezing like touch does.
+* `setAngles` before a card attaches is now stored and applied on attach,
+  like `setTilt`.
+* `ShineConfig.copyWith(clearColors:, clearBlendMode:)` resets those fields
+  to `null`.
+* Changing a card's `controller` now applies the new controller's tilt,
+  spin and frozen state. Attaching no longer notifies listeners.
+* Captures wait for a pending frame instead of returning a stale image in
+  release builds, and throw a `StateError` if the card cannot be painted.
+* The card's front keeps the same position in the tree when `back` is added
+  or removed.
+
 ## 0.1.1
 
 * Clearer package description, topics and README, with links to the

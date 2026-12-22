@@ -7,9 +7,24 @@ import 'package:flutter/painting.dart';
 import '../utils/card_capture.dart';
 import '../utils/tilt_math.dart';
 
+/// Where a tilt given to [TiltShineController.setTilt] or
+/// [TiltShineController.setAngles] comes from.
+enum TiltSource {
+  /// An explicit call from your code, such as a slider or a button. Always
+  /// applied, even when the platform's reduce-motion setting is on.
+  programmatic,
+
+  /// A continuous input such as the device's motion sensors. Treated like
+  /// touch: ignored while the card is frozen or, if
+  /// [TiltConfig.respectReducedMotion] is set, while reduce motion is on,
+  /// and reversed by [TiltConfig.invert].
+  sensor,
+}
+
 /// Implemented by the card state a [TiltShineController] drives.
 ///
-/// Not part of the public API; you never need to implement it.
+/// Not exported: the card connects with [attachTiltHost] and
+/// [detachTiltHost], which are not part of the public API either.
 abstract interface class TiltControllerHost {
   /// Current displayed tilt.
   Offset get currentTilt;
@@ -20,11 +35,13 @@ abstract interface class TiltControllerHost {
   /// Maximum angle of the attached card, in degrees.
   double get maxAngle;
 
-  /// Animates the card to [tilt].
+  /// Animates the card to [tilt], after applying the card's
+  /// [TiltConfig.axis] and, depending on [source], its other input settings.
   void animateTiltTo(
     Offset tilt, {
     required Duration duration,
     required Curve curve,
+    required TiltSource source,
   });
 
   /// Current spin around the vertical axis, in degrees.
@@ -62,9 +79,9 @@ abstract interface class TiltControllerHost {
 /// final png = await controller.capturePng();
 /// ```
 ///
-/// To drive the card from the device's motion sensors, feed sensor readings
-/// to [setTilt] with `animate: false` (see the README for an example using
-/// `sensors_plus`).
+/// To drive the card from the device's motion sensors, use the
+/// `tilt_shine_card_sensors` package, or feed your own readings to [setTilt]
+/// with `animate: false` and `source: TiltSource.sensor`.
 class TiltShineController extends ChangeNotifier {
   /// Creates a controller. [initialTilt] is used until a card attaches.
   TiltShineController({Offset initialTilt = Offset.zero})
@@ -72,13 +89,21 @@ class TiltShineController extends ChangeNotifier {
 
   TiltControllerHost? _host;
   Offset _tilt;
+  // Angles given to [setAngles] before a card attached. They need the card's
+  // maximum angle to become a tilt, so they are converted on attach.
+  ({double x, double y})? _pendingAngles;
   bool _frozen = false;
   double _spin = 0;
+  bool _attaching = false;
 
   /// Whether a card is currently using this controller.
   bool get isAttached => _host != null;
 
   /// The current tilt. Each component ranges from -1 to 1.
+  ///
+  /// Before a card attaches this is the last value given to [setTilt]
+  /// (or [Offset.zero] after [setAngles], whose angles cannot be converted
+  /// until the card's maximum angle is known).
   Offset get tilt => _host?.currentTilt ?? _tilt;
 
   /// How active the card is, from 0 (idle) to 1 (being touched or hovered).
@@ -87,8 +112,14 @@ class TiltShineController extends ChangeNotifier {
   /// The current rotation in degrees: `x` around the horizontal axis
   /// (positive lifts the top edge), `y` around the vertical axis (positive
   /// lifts the right edge).
-  ({double x, double y}) get angles =>
-      TiltMath.toAngles(tilt, _host?.maxAngle ?? 0);
+  ///
+  /// Before a card attaches this returns the angles last given to
+  /// [setAngles], or zero.
+  ({double x, double y}) get angles {
+    final host = _host;
+    if (host == null) return _pendingAngles ?? (x: 0.0, y: 0.0);
+    return TiltMath.toAngles(host.currentTilt, host.maxAngle);
+  }
 
   /// How far the card is spun around its vertical axis, in degrees. Not
   /// wrapped: after two full turns this is 720.
@@ -102,17 +133,26 @@ class TiltShineController extends ChangeNotifier {
 
   /// Rotates the card to [tilt], where each component ranges from -1 to 1.
   ///
-  /// Use `animate: false` for continuous sources such as sensors.
+  /// The card's [TiltConfig.axis] applies: a card locked to one axis ignores
+  /// the other component. [source] says what the value stands for; see
+  /// [TiltSource]. Use `animate: false` for continuous sources such as
+  /// sensors.
+  ///
+  /// Before a card attaches, the tilt is stored and applied when it does.
+  /// Values from [TiltSource.sensor] are dropped until then.
   void setTilt(
     Offset tilt, {
     bool animate = true,
     Duration duration = const Duration(milliseconds: 400),
     Curve curve = Curves.easeOutCubic,
+    TiltSource source = TiltSource.programmatic,
   }) {
     final t = TiltMath.clampTilt(tilt);
     final host = _host;
     if (host == null) {
+      if (source == TiltSource.sensor) return;
       _tilt = t;
+      _pendingAngles = null;
       notifyListeners();
       return;
     }
@@ -120,28 +160,38 @@ class TiltShineController extends ChangeNotifier {
       t,
       duration: animate ? duration : Duration.zero,
       curve: curve,
+      source: source,
     );
   }
 
   /// Rotates the card to the given angles in degrees. Angles beyond the
-  /// card's [TiltConfig.maxAngle] are clamped.
+  /// card's [TiltConfig.maxAngle] are clamped, and [TiltConfig.axis] applies
+  /// as for [setTilt].
   ///
-  /// Has no effect until a card is attached, because the conversion depends
-  /// on the card's maximum angle.
+  /// Before a card attaches, the angles are stored and applied when it does,
+  /// like [setTilt]. Values from [TiltSource.sensor] are dropped until then.
   void setAngles({
     double x = 0,
     double y = 0,
     bool animate = true,
     Duration duration = const Duration(milliseconds: 400),
     Curve curve = Curves.easeOutCubic,
+    TiltSource source = TiltSource.programmatic,
   }) {
     final host = _host;
-    if (host == null) return;
+    if (host == null) {
+      if (source == TiltSource.sensor) return;
+      _pendingAngles = (x: x, y: y);
+      _tilt = Offset.zero;
+      notifyListeners();
+      return;
+    }
     setTilt(
       TiltMath.fromAngles(x: x, y: y, maxAngle: host.maxAngle),
       animate: animate,
       duration: duration,
       curve: curve,
+      source: source,
     );
   }
 
@@ -249,26 +299,68 @@ class TiltShineController extends ChangeNotifier {
     return CardCapture.encodePng(image);
   }
 
-  // ---- Used by the card. Not part of the public API. ----
-
-  /// Connects a card. Called by the card.
-  void attach(TiltControllerHost host) {
+  void _attach(TiltControllerHost host) {
     assert(
       _host == null || identical(_host, host),
       'A TiltShineController can only be used by one card at a time.',
     );
+    if (identical(_host, host)) return;
     _host = host;
+    _attaching = true;
+    try {
+      // Move what was set before the card existed onto the card.
+      final angles = _pendingAngles;
+      final tilt = angles == null
+          ? _tilt
+          : TiltMath.fromAngles(
+              x: angles.x,
+              y: angles.y,
+              maxAngle: host.maxAngle,
+            );
+      _pendingAngles = null;
+      host
+        ..animateTiltTo(
+          tilt,
+          duration: Duration.zero,
+          curve: Curves.linear,
+          source: TiltSource.programmatic,
+        )
+        ..animateSpinTo(_spin, duration: Duration.zero, curve: Curves.linear);
+      if (_frozen) host.handleFreezeChanged(true, reset: false);
+    } finally {
+      _attaching = false;
+    }
   }
 
-  /// Disconnects a card. Called by the card.
-  void detach(TiltControllerHost host) {
+  void _hostChanged() {
+    // Attaching only moves the stored state onto the card, so the values
+    // the controller reports do not change; notifying could also land
+    // mid-build, from the card's initState or didUpdateWidget.
+    if (_attaching) return;
+    notifyListeners();
+  }
+
+  void _detach(TiltControllerHost host) {
     if (!identical(_host, host)) return;
     _tilt = host.currentTilt;
     _spin = host.currentSpin;
     _host = null;
   }
-
-  /// Notifies listeners that the tilt or presence changed. Called by the
-  /// card on every frame of movement.
-  void handleHostChanged() => notifyListeners();
 }
+
+// ---- Card handshake. Not exported from the package. ----
+
+/// Connects [host] to [controller] and moves the controller's stored tilt,
+/// spin and frozen state onto it. Called by the card.
+void attachTiltHost(TiltShineController controller, TiltControllerHost host) =>
+    controller._attach(host);
+
+/// Disconnects [host] from [controller], which keeps the host's last tilt
+/// and spin. Called by the card.
+void detachTiltHost(TiltShineController controller, TiltControllerHost host) =>
+    controller._detach(host);
+
+/// Tells [controller]'s listeners that the card moved. Called by the card on
+/// every frame of movement.
+void notifyTiltHostChanged(TiltShineController controller) =>
+    controller._hostChanged();
