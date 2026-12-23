@@ -15,12 +15,21 @@ trading and collectible cards (holographic foil), tickets, badges, profile
 cards and product cards. Works on Android, iOS, web, macOS, Windows and Linux.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/metallic.webp" width="260" alt="Gold metallic card tilting">
-  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/parallax.webp" width="260" alt="Parallax card tilting">
-  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/spin.webp" width="260" alt="Gold card spinning to show its back">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/hero.gif" width="620" alt="Holographic, cosmos and gold cards tilting in an orbit.">
 </p>
 
-![Card styles](https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/gallery.webp)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/holographic_tilt.gif" width="280" alt="A holographic foil trading card tilting.">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/flip_and_parallax.gif" width="280" alt="Parallax layers moving with the tilt, then a spin to the back face.">
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/shaders_grid.png" width="820" alt="The seven shine presets: glare, silver, gold, holographic, cosmos, galaxy foil and etched.">
+</p>
+
+<sub>Recorded from the real widgets and shaders by
+[`tool/media`](https://github.com/bibekmsd/tilt_shine_card/tree/main/tool/media).
+The GIFs have 256 colours; the PNG shows the shaders at full colour.</sub>
 
 - Pure Dart, no native code and no dependencies.
 - Works with any state management and any card design: pass your own widget
@@ -372,15 +381,15 @@ flutter run
 
 ## Roadmap
 
-- [x] Touch and mouse tilt, dynamic glare, smooth reset
-- [x] Metallic and holographic (shader) shine, selective shine masks
-- [x] Multi-layer parallax
-- [x] Programmatic rotation, freezing, PNG export with perspective
-- [x] Swipe to spin with momentum, two-sided cards
-- [x] Gyroscope companion package (`tilt_shine_card_sensors`)
-- [x] Animated GIF / APNG export (`tilt_shine_card_export`)
-- [x] More shader effects: cosmos, galaxy foil, etched
-- [x] Custom effects (`ShineConfig.custom`)
+- ✅ Touch and mouse tilt, dynamic glare, smooth reset
+- ✅ Metallic and holographic (shader) shine, selective shine masks
+- ✅ Multi-layer parallax
+- ✅ Programmatic rotation, freezing, PNG export with perspective
+- ✅ Swipe to spin with momentum, two-sided cards
+- ✅ Gyroscope companion package (`tilt_shine_card_sensors`)
+- ✅ Animated GIF / APNG export (`tilt_shine_card_export`)
+- ✅ More shader effects: cosmos, galaxy foil, etched
+- ✅ Custom effects (`ShineConfig.custom`)
 
 ## License
 

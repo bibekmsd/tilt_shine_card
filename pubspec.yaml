@@ -11,14 +11,12 @@ topics:
   - holographic
 
 screenshots:
-  - description: "Gold metallic shine following the tilt."
-    path: screenshots/metallic.webp
-  - description: "Parallax layers moving with the tilt."
-    path: screenshots/parallax.webp
-  - description: "Swipe to spin a two-sided card."
-    path: screenshots/spin.webp
-  - description: "Card styles: glare, gold metallic, parallax and selective shine."
-    path: screenshots/gallery.webp
+  - description: "Holographic foil trading card tilting, rendered with the real shader."
+    path: screenshots/holographic_tilt.gif
+  - description: "All seven shine presets: glare, silver, gold, holographic, cosmos, galaxy foil and etched."
+    path: screenshots/shaders_grid.png
+  - description: "Parallax depth layers, then a swipe-style spin to the card's back face."
+    path: screenshots/flip_and_parallax.gif
 
 environment:
   sdk: ^3.8.0

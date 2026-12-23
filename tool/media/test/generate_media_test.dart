@@ -1,0 +1,385 @@
+// Renders the README and pub.dev media of tilt_shine_card from the real
+// widgets and shaders, encoded with tilt_shine_card_export:
+//
+//   cd tool/media && flutter test
+//
+// Writes to doc/media/ and screenshots/ in the package root. Needs the
+// tilt_shine_card_export repository checked out next to this one.
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tilt_shine_card/tilt_shine_card.dart';
+import 'package:tilt_shine_card_example/cards.dart';
+import 'package:tilt_shine_card_export/tilt_shine_card_export.dart';
+import 'package:tilt_shine_card_media/faces.dart';
+import 'package:tilt_shine_card_media/studio.dart';
+
+const _media = '../../doc/media';
+const _screenshots = '../../screenshots';
+
+/// The seven presets, with a face that suits each.
+final _presets = <({String name, String code, ShineConfig shine, Widget face})>[
+  (
+    name: 'Glare',
+    code: 'ShineConfig()',
+    shine: const ShineConfig(intensity: 0.55, alwaysVisible: true),
+    face: const ShowcaseFace(
+      name: 'Glare',
+      icon: Icons.wb_sunny_outlined,
+      colors: [Color(0xFF0F4C5C), Color(0xFF1B2B3A)],
+      accent: Color(0xFF9EE7F2),
+    ),
+  ),
+  (
+    name: 'Silver',
+    code: 'ShineConfig.silver()',
+    shine: const ShineConfig.silver(),
+    face: const ShowcaseFace(
+      name: 'Silver',
+      icon: Icons.diamond_outlined,
+      colors: [Color(0xFF3A3F4B), Color(0xFF15171C)],
+      accent: Color(0xFFDDE3EC),
+    ),
+  ),
+  (
+    name: 'Gold',
+    code: 'ShineConfig.gold()',
+    shine: const ShineConfig.gold(),
+    face: const ShowcaseFace(
+      name: 'Aurum',
+      icon: Icons.emoji_events_outlined,
+      colors: [Color(0xFF2B2416), Color(0xFF0D0D0D)],
+      accent: Color(0xFFE6C35C),
+    ),
+  ),
+  (
+    name: 'Holographic',
+    code: 'ShineConfig.holographic()',
+    shine: const ShineConfig.holographic(intensity: 0.6),
+    face: const ShowcaseFace(
+      name: 'Holo',
+      icon: Icons.auto_awesome,
+      colors: [Color(0xFF6C7BE0), Color(0xFFC9B8EC)],
+      accent: Color(0xFFFFF3C4),
+    ),
+  ),
+  (
+    name: 'Cosmos',
+    code: 'ShineConfig.cosmos()',
+    shine: const ShineConfig.cosmos(),
+    face: const ShowcaseFace(
+      name: 'Cosmos',
+      icon: Icons.public,
+      colors: [Color(0xFF1A1446), Color(0xFF070816)],
+      accent: Color(0xFFB9A6FF),
+    ),
+  ),
+  (
+    name: 'Galaxy foil',
+    code: 'ShineConfig.galaxy()',
+    shine: const ShineConfig.galaxy(),
+    face: const ShowcaseFace(
+      name: 'Galaxy',
+      icon: Icons.stars,
+      colors: [Color(0xFF2A1240), Color(0xFF0B1630)],
+      accent: Color(0xFFFFD740),
+    ),
+  ),
+  (
+    name: 'Etched',
+    code: 'ShineConfig.etched()',
+    shine: const ShineConfig.etched(),
+    face: const ShowcaseFace(
+      name: 'Etched',
+      icon: Icons.shield_outlined,
+      colors: [Color(0xFF39424E), Color(0xFF161A20)],
+      accent: Color(0xFFCFE8EF),
+    ),
+  ),
+];
+
+/// A card in a fixed-size slot.
+Widget _slot(Size size, Widget card) =>
+    SizedBox.fromSize(size: size, child: card);
+
+void main() {
+  testWidgets('hero.gif', (tester) async {
+    const card = Size(160, 224);
+    const fps = 15;
+    const seconds = 2.0;
+    await startStudio(tester, const Size(620, 300));
+    final boundary = GlobalKey();
+    final controllers = List.generate(3, (_) => TiltShineController());
+    const shines = [
+      ShineConfig.holographic(intensity: 0.6),
+      ShineConfig.cosmos(),
+      ShineConfig.gold(),
+    ];
+    final faces = [_presets[3].face, _presets[4].face, _presets[2].face];
+    await tester.pumpWidget(
+      stage(
+        RepaintBoundary(
+          key: boundary,
+          child: ColoredBox(
+            color: stageColor,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _slot(
+                        card,
+                        TiltShineCard(
+                          controller: controllers[i],
+                          tilt: const TiltConfig(maxAngle: 18),
+                          shine: shines[i],
+                          shadow: const ShadowConfig(),
+                          borderRadius: BorderRadius.circular(16),
+                          child: faces[i],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final orbit = CardMotion.orbit(radius: 0.8);
+    final frames = await captureLoop(
+      tester,
+      boundary,
+      count: (fps * seconds).round(),
+      pose: (t) {
+        for (var i = 0; i < 3; i++) {
+          // Each card a third of a turn behind the previous one.
+          final pose = orbit.poseAt((t + 0.125 + i / 3) % 1);
+          controllers[i].setTilt(pose.tilt, animate: false);
+        }
+      },
+    );
+    final size = await writeGif(
+      tester,
+      '$_media/hero.gif',
+      frames,
+      fps: fps,
+      dither: false,
+    );
+
+    debugPrint(
+      'hero.gif ${frames.first.width}x${frames.first.height} '
+      '${frames.length} frames @ $fps fps: ${size ~/ 1024} KB',
+    );
+    endStudio(tester);
+  });
+
+  testWidgets('shaders_grid.png', (tester) async {
+    const card = Size(170, 238);
+    await startStudio(tester, const Size(1100, 720));
+    final boundary = GlobalKey();
+    final controllers = List.generate(7, (_) => TiltShineController());
+    Widget tile(int i) {
+      final p = _presets[i];
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _slot(
+              card,
+              TiltShineCard(
+                controller: controllers[i],
+                tilt: const TiltConfig(maxAngle: 16),
+                shine: p.shine,
+                shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+                borderRadius: BorderRadius.circular(14),
+                child: p.face,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Caption(p.name, subtitle: p.code),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(
+      stage(
+        background: Colors.transparent,
+        Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              decoration: BoxDecoration(
+                color: stageColor,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (var i = 0; i < 4; i++) tile(i)],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (var i = 4; i < 7; i++) tile(i)],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Light from the upper left, each card turned a little differently.
+    for (var i = 0; i < 7; i++) {
+      final a = -0.6 + i * 0.12;
+      controllers[i].setTilt(
+        Offset(0.55 * math.cos(a), -0.45 + 0.05 * (i % 2)),
+        animate: false,
+      );
+    }
+    await tester.pump();
+    final size = await writePng(tester, '$_media/shaders_grid.png', boundary);
+    debugPrint('shaders_grid.png: ${size ~/ 1024} KB');
+    final small = await writePng(
+      tester,
+      '$_screenshots/shaders_grid.png',
+      boundary,
+      pixelRatio: 1,
+    );
+    debugPrint('screenshots/shaders_grid.png: ${small ~/ 1024} KB');
+    endStudio(tester);
+  });
+
+  testWidgets('holographic_tilt.gif', (tester) async {
+    // The first screenshot: pub.dev uses its first frame as the thumbnail,
+    // so the loop starts tilted with the shine across the card.
+    const fps = 15;
+    await startStudio(tester, const Size(280, 360));
+    final boundary = GlobalKey();
+    final controller = TiltShineController();
+    await tester.pumpWidget(
+      stage(
+        RepaintBoundary(
+          key: boundary,
+          child: ColoredBox(
+            color: stageColor,
+            child: Center(
+              child: _slot(
+                const Size(210, 294),
+                TiltShineCard(
+                  controller: controller,
+                  shine: const ShineConfig.holographic(intensity: 0.6),
+                  shadow: const ShadowConfig(),
+                  borderRadius: BorderRadius.circular(16),
+                  child: const CollectibleCard(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final orbit = CardMotion.orbit(radius: 0.8);
+    final frames = await captureLoop(
+      tester,
+      boundary,
+      count: fps * 2,
+      pose: (t) => controller.setTilt(
+        orbit.poseAt((t + 0.125) % 1).tilt,
+        animate: false,
+      ),
+    );
+    final size = await writeGif(
+      tester,
+      '$_screenshots/holographic_tilt.gif',
+      frames,
+      fps: fps,
+      dither: false,
+    );
+    debugPrint(
+      'holographic_tilt.gif ${frames.first.width}x'
+      '${frames.first.height} ${frames.length} frames @ $fps fps: '
+      '${size ~/ 1024} KB',
+    );
+    endStudio(tester);
+  });
+
+  testWidgets('flip_and_parallax.gif', (tester) async {
+    const fps = 15;
+    const seconds = 2.8;
+    await startStudio(tester, const Size(280, 360));
+    final boundary = GlobalKey();
+    final controller = TiltShineController();
+    await tester.pumpWidget(
+      stage(
+        RepaintBoundary(
+          key: boundary,
+          child: ColoredBox(
+            color: stageColor,
+            child: Center(
+              child: _slot(
+                const Size(200, 280),
+                TiltShineCard(
+                  controller: controller,
+                  tilt: const TiltConfig(maxAngle: 16),
+                  shine: const ShineConfig(
+                    intensity: 0.35,
+                    alwaysVisible: true,
+                  ),
+                  shadow: const ShadowConfig(),
+                  borderRadius: BorderRadius.circular(18),
+                  back: const CardBack(),
+                  child: const ParallaxCard(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // First rock the card so the parallax layers slide, then turn it over
+    // and back around to the front.
+    const rock = 0.45;
+    final frames = await captureLoop(
+      tester,
+      boundary,
+      count: (fps * seconds).round(),
+      pose: (t) {
+        if (t < rock) {
+          final x = math.sin(2 * math.pi * t / rock);
+          controller
+            ..setTilt(Offset(0.9 * x, -0.3), animate: false)
+            ..spinTo(0, animate: false);
+        } else {
+          final u = (t - rock) / (1 - rock);
+          final eased = Curves.easeInOutCubic.transform(u);
+          controller
+            ..setTilt(const Offset(0, -0.3), animate: false)
+            ..spinTo(360 * eased, animate: false);
+        }
+      },
+    );
+    final size = await writeGif(
+      tester,
+      '$_screenshots/flip_and_parallax.gif',
+      frames,
+      fps: fps,
+      dither: false,
+    );
+    debugPrint(
+      'flip_and_parallax.gif ${frames.first.width}x'
+      '${frames.first.height} ${frames.length} frames @ $fps fps: '
+      '${size ~/ 1024} KB',
+    );
+    endStudio(tester);
+  });
+}
