@@ -1,59 +1,73 @@
-## Unreleased
+## 1.0.0 - 2026-12-23
 
-* **Breaking:** `TiltShineController.attach`, `detach` and
-  `handleHostChanged` are no longer public. They were only meant for the
-  card.
-* **Breaking:** new `ShineType.custom` value; exhaustive `switch`es over
-  `ShineType` need a case for it.
-* **Breaking:** `setTilt` and `setAngles` now follow the card's
-  `TiltConfig.axis`, as touch input does.
-* Three new shader effects: `ShineConfig.cosmos()` (nebula with
+First stable release. Includes the unpublished 0.1.1.
+
+### Breaking changes
+
+* `TiltShineController.attach`, `detach` and `handleHostChanged` are no
+  longer public. They were only meant for the card.
+* New `ShineType` values `custom`, `cosmos`, `galaxy` and `etched`;
+  exhaustive `switch`es over `ShineType` need cases for them.
+* `setTilt` and `setAngles` now follow the card's `TiltConfig.axis`, as
+  touch input does.
+
+### New
+
+* Three shader effects: `ShineConfig.cosmos()` (nebula with
   starbursts), `ShineConfig.galaxy()` (holographic sweep under dense
-  glitter) and `ShineConfig.etched()` (etched metal with diffraction), as
-  `ShineType.cosmos`, `galaxy` and `etched`. They are procedural, with no
-  textures, and each has a gradient fallback. The effects are
-  `CosmosEffect`, `GalaxyEffect` and `EtchedEffect`.
-* **Breaking:** new `ShineType` values `cosmos`, `galaxy` and `etched`.
+  glitter) and `ShineConfig.etched()` (etched metal with diffraction).
+  They are procedural, with no textures, and each has a gradient
+  fallback. The effects are `CosmosEffect`, `GalaxyEffect` and
+  `EtchedEffect`.
 * `ShineConfig.custom(factory)` paints your own `ShineEffect`. Each card
   creates and disposes its own instance. `ShineEffect.forConfig` added.
 * `TiltSource`: pass `source: TiltSource.sensor` to `setTilt` or
   `setAngles` for sensor input, which then follows `TiltConfig.invert`,
   `respectReducedMotion` and freezing like touch does.
-* `setAngles` before a card attaches is now stored and applied on attach,
-  like `setTilt`.
-* `ShineConfig.copyWith(clearColors:, clearBlendMode:)` resets those fields
-  to `null`.
-* Changing a card's `controller` now applies the new controller's tilt,
-  spin and frozen state. Attaching no longer notifies listeners.
-* Captures wait for a pending frame instead of returning a stale image in
-  release builds, and throw a `StateError` if the card cannot be painted.
-* The card's front keeps the same position in the tree when `back` is added
-  or removed.
-* Fix: the hidden face no longer receives taps or keyboard focus, or
-  shows up in the semantics tree. Before, a `back` lay invisibly over the front and took
-  its taps.
+* `ShineConfig.copyWith(clearColors:, clearBlendMode:)` resets those
+  fields to `null`.
 * Accessibility: a card with a `back` offers a "Flip card" custom
   semantics action (`flipActionLabel`). New `semanticLabel`. The card is
   now its own node in the semantics tree, read with the text of its
   visible face.
 * Keyboard: `focusable` (off by default), `focusNode` and `autofocus`. A
   focused card lifts as if hovered; Enter or Space flips it.
-* A finger that starts on a card and then scrolls an enclosing list stops
-  tilting the card.
-* Trackpads: a horizontal two-finger swipe spins the card, a vertical one
-  scrolls the list (now tested and documented).
-* Performance: each face paints into its own layer, so moving the card no
-  longer repaints its content. The shine adds no layer while invisible
-  and reuses its shader when nothing changed. Controller listeners are
-  notified at most once per frame while the card animates; immediate
-  changes such as `setTilt(animate: false)` still notify at once.
 
-## 0.1.1
+### Fixes and behaviour
+
+* The hidden face no longer receives taps or keyboard focus, or shows up
+  in the semantics tree. Before, a `back` lay invisibly over the front
+  and took its taps.
+* `setAngles` before a card attaches is now stored and applied on
+  attach, like `setTilt`.
+* Changing a card's `controller` now applies the new controller's tilt,
+  spin and frozen state. Attaching no longer notifies listeners.
+* Captures wait for a pending frame instead of returning a stale image
+  in release builds, and throw a `StateError` if the card cannot be
+  painted.
+* The card's front keeps the same position in the tree when `back` is
+  added or removed.
+* A finger that starts on a card and then scrolls an enclosing list
+  stops tilting the card.
+* Trackpads: a horizontal two-finger swipe spins the card, a vertical
+  one scrolls the list (now tested and documented).
+
+### Performance
+
+* Each face paints into its own layer, so moving the card no longer
+  repaints its content. The shine adds no layer while invisible and
+  reuses its shader when nothing changed.
+* Controller listeners are notified at most once per frame while the
+  card animates; immediate changes such as `setTilt(animate: false)`
+  still notify at once.
+
+### Docs
 
 * Clearer package description, topics and README, with links to the
   companion packages on pub.dev.
-* New screenshots: gold metallic tilt, parallax tilt and a two-sided spin.
-* No API changes.
+* README visuals and pub.dev screenshots are rendered from the real
+  widgets and shaders (`tool/media`): holographic tilt, all seven shine
+  presets, and parallax with a spin to the back face.
 
 ## 0.1.0
 
