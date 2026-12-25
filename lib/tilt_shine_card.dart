@@ -14,6 +14,7 @@ export 'src/effects/holographic_effect.dart'
 export 'src/effects/parallax_effect.dart' show TiltParallax;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
+export 'src/models/edge_config.dart' show EdgeConfig;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;
 export 'src/models/spin_config.dart' show SpinConfig;

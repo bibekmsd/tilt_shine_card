@@ -130,6 +130,7 @@ class _PlaygroundState extends State<Playground> {
   final _controller = TiltShineController();
   late ShineType _type;
   late double _intensity;
+  double _thickness = 0;
 
   @override
   void initState() {
@@ -208,6 +209,7 @@ class _PlaygroundState extends State<Playground> {
               tilt: TiltConfig(maxAngle: design.maxAngle),
               shine: _shine,
               shadow: const ShadowConfig(),
+              edge: _thickness > 0 ? EdgeConfig(thickness: _thickness) : null,
               borderRadius: BorderRadius.circular(design.radius),
               spin: const SpinConfig(),
               back: design.back,
@@ -277,6 +279,14 @@ class _PlaygroundState extends State<Playground> {
           min: 0,
           max: 1,
           onChanged: (v) => setState(() => _intensity = v),
+        ),
+        _LabeledSlider(
+          label: 'Thickness',
+          value: _thickness,
+          display: '${_thickness.round()} px',
+          min: 0,
+          max: 24,
+          onChanged: (v) => setState(() => _thickness = v.roundToDouble()),
         ),
         const SizedBox(height: 8),
         Wrap(

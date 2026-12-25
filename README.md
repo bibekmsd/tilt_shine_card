@@ -206,6 +206,32 @@ controller.spin;          // current angle in degrees
 controller.showsBack;     // which face is visible
 ```
 
+## Thickness
+
+Give the card a solid edge, like the side of a real card, coin or tile. It
+shows as the card tilts, and edge-on, mid-spin, the card is a strip of that
+thickness instead of disappearing.
+
+```dart
+TiltShineCard(
+  edge: const EdgeConfig(
+    thickness: 8,              // logical pixels between front and back
+    color: Color(0xFFC9A227),  // colour where the light hits it
+    shading: 0.45,             // 0 = flat colour, 1 = darkest sides
+  ),
+  child: const MyCustomCard(),
+)
+```
+
+The edge follows `borderRadius`, is lit from the top left so its sides
+shade naturally, and works with `back`, `spin`, `shadow` and PNG export.
+Without `edge` the card stays flat, as before. `TiltCard` takes
+`thickness` and `edgeColor` directly:
+
+```dart
+TiltCard(thickness: 6, child: MyCustomCard())
+```
+
 ## Accessibility and keyboard
 
 A card with a `back` offers a **Flip card** action to screen readers. The
@@ -390,6 +416,7 @@ flutter run
 - ✅ Animated GIF / APNG export (`tilt_shine_card_export`)
 - ✅ More shader effects: cosmos, galaxy foil, etched
 - ✅ Custom effects (`ShineConfig.custom`)
+- ✅ Card thickness with a shaded edge (`EdgeConfig`)
 
 ## License
 

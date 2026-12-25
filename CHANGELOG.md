@@ -1,3 +1,17 @@
+## 1.1.0 - 2026-12-25
+
+### New
+
+* Card thickness: `TiltShineCard(edge: EdgeConfig(thickness: 8))` gives
+  the card a solid edge between its faces. It shows as the card tilts, and
+  edge-on, mid-spin, the card is a strip of that thickness instead of
+  vanishing. The edge follows `borderRadius` and is shaded by a light from
+  the top left (`EdgeConfig.color`, `EdgeConfig.shading`). It works with
+  `back`, `spin`, `shadow` and export, whose default padding grows to fit.
+* `TiltCard.thickness` and `TiltCard.edgeColor`.
+
+Without `edge`, cards render exactly as in 1.0.0.
+
 ## 1.0.0 - 2026-12-23
 
 First stable release. Includes the unpublished 0.1.1.

@@ -214,6 +214,34 @@ void main() {
     await _expectScene('back_face');
   });
 
+  group('edge', () {
+    const edge = EdgeConfig(thickness: 10, color: Color(0xFFE0B040));
+    final scenes = {
+      'tilted': (tilt: const Offset(0.8, 0.6), spin: 0.0),
+      'edge_on': (tilt: Offset.zero, spin: 90.0),
+      'spun': (tilt: const Offset(0, -0.4), spin: 55.0),
+      'back': (tilt: const Offset(-0.7, 0.5), spin: 180.0),
+    };
+    for (final MapEntry(key: name, value: scene) in scenes.entries) {
+      _golden(name, (tester) async {
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c,
+            shine: ShineConfig.none,
+            edge: edge,
+            shadow: const ShadowConfig(color: Color(0xCC000000)),
+            back: const _Face(back: true),
+            child: const _Face(),
+          ),
+          tilt: scene.tilt,
+          spin: scene.spin,
+        );
+        await _expectScene('edge_$name');
+      });
+    }
+  });
+
   _golden('TiltParallax layers', (tester) async {
     await _pumpScene(
       tester,

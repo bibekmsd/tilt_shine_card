@@ -10,12 +10,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../controllers/tilt_controller.dart';
+import '../models/edge_config.dart';
 import '../models/shadow_config.dart';
 import '../models/shine_config.dart';
 import '../models/spin_config.dart';
 import '../models/tilt_config.dart';
 import '../utils/card_capture.dart';
 import '../utils/tilt_math.dart';
+import 'card_edge.dart';
 import 'shine_layer.dart';
 import 'tilt_scope.dart';
 
@@ -47,6 +49,16 @@ import 'tilt_scope.dart';
 /// )
 /// ```
 ///
+/// Give it an [edge] to make it thick, with a solid side that shows as it
+/// tilts and spins:
+///
+/// ```dart
+/// TiltShineCard(
+///   edge: const EdgeConfig(thickness: 8),
+///   child: MyCustomCard(),
+/// )
+/// ```
+///
 /// With a [back], assistive technologies get a "Flip card" action (see
 /// [flipActionLabel]). Set [focusable] to let keyboard users focus the card
 /// and flip it with Enter or Space.
@@ -59,6 +71,7 @@ class TiltShineCard extends StatefulWidget {
     this.tilt = const TiltConfig(),
     this.shine = const ShineConfig(),
     this.shadow,
+    this.edge,
     this.borderRadius = const BorderRadius.all(Radius.circular(20)),
     this.clipBehavior = Clip.antiAlias,
     this.spin,
@@ -86,7 +99,15 @@ class TiltShineCard extends StatefulWidget {
   /// Optional drop shadow that moves with the tilt.
   final ShadowConfig? shadow;
 
-  /// Corner radius used to clip the child, the shine and the shadow.
+  /// Optional thickness: a solid edge between the front and back faces,
+  /// seen as the card tilts and spins. `null` keeps the card flat.
+  ///
+  /// The edge follows [borderRadius]. The faces sit half the thickness in
+  /// front of and behind the card's plane.
+  final EdgeConfig? edge;
+
+  /// Corner radius used to clip the child, the shine and the shadow, and the
+  /// shape of the [edge].
   final BorderRadiusGeometry borderRadius;
 
   /// How to clip the child to [borderRadius]. [Clip.none] disables clipping;
@@ -560,6 +581,8 @@ class _TiltShineCardState extends State<TiltShineCard>
     // Room for corners lifted toward the viewer by the perspective.
     final scale = math.max(widget.tilt.hoverScale, 1.0);
     var pad = size.longestSide * (0.08 + widget.tilt.maxAngle / 300) * scale;
+    final edge = widget.edge;
+    if (edge != null) pad += edge.thickness * scale;
     final shadow = widget.shadow;
     if (shadow != null) {
       pad = math.max(
@@ -699,6 +722,20 @@ class _TiltShineCardState extends State<TiltShineCard>
       );
     }
 
+    final scale = 1 + (config.hoverScale - 1) * frame.presence;
+    final transform = TiltMath.transform(
+      tilt: frame.tilt,
+      maxAngleRadians: config.maxAngleRadians,
+      perspective: config.perspective,
+      scale: scale,
+      spinRadians: frame.spin * math.pi / 180,
+    );
+
+    final edge = widget.edge;
+    if (edge != null && edge.thickness > 0) {
+      return _buildThickCard(card, frame, transform, edge);
+    }
+
     final shadow = widget.shadow;
     if (shadow != null) {
       card = DecoratedBox(
@@ -710,17 +747,65 @@ class _TiltShineCardState extends State<TiltShineCard>
       );
     }
 
-    final scale = 1 + (config.hoverScale - 1) * frame.presence;
     return Transform(
       alignment: Alignment.center,
-      transform: TiltMath.transform(
-        tilt: frame.tilt,
-        maxAngleRadians: config.maxAngleRadians,
-        perspective: config.perspective,
-        scale: scale,
-        spinRadians: frame.spin * math.pi / 180,
-      ),
+      transform: transform,
       child: card,
+    );
+  }
+
+  /// Builds a card with thickness, painted back to front: the shadow under
+  /// the far face, the walls that face the viewer, then the visible face.
+  Widget _buildThickCard(
+    Widget face,
+    TiltFrame frame,
+    Matrix4 transform,
+    EdgeConfig edge,
+  ) {
+    final half = edge.thickness / 2;
+    // The viewer is toward -z: the front face sits at -half and the back at
+    // +half, so the visible face is the one nearer the viewer.
+    final faceZ = frame.showsBack ? half : -half;
+    Matrix4 at(double z) =>
+        transform.multiplied(Matrix4.translationValues(0, 0, z));
+    final borderRadius = widget.borderRadius.resolve(
+      Directionality.maybeOf(context),
+    );
+    final shadow = widget.shadow;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        if (shadow != null)
+          Positioned.fill(
+            child: Transform(
+              alignment: Alignment.center,
+              transform: at(-faceZ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: borderRadius,
+                  boxShadow: [shadow.toBoxShadow(frame.tilt)],
+                ),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: CustomPaint(
+            painter: CardEdgePainter(
+              transform: transform,
+              perspective: widget.tilt.perspective,
+              thickness: edge.thickness,
+              borderRadius: borderRadius,
+              color: edge.color,
+              shading: edge.shading,
+            ),
+          ),
+        ),
+        Transform(
+          alignment: Alignment.center,
+          transform: at(faceZ),
+          child: face,
+        ),
+      ],
     );
   }
 }

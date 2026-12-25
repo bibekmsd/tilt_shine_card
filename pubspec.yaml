@@ -1,6 +1,6 @@
 name: tilt_shine_card
 description: "3D tilt card effect for Flutter: holographic foil, glare and metallic shine, parallax, swipe-to-spin and PNG export. Wraps any widget, no dependencies."
-version: 1.0.0
+version: 1.1.0
 repository: https://github.com/bibekmsd/tilt_shine_card
 issue_tracker: https://github.com/bibekmsd/tilt_shine_card/issues
 topics:
