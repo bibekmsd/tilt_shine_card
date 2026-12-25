@@ -313,6 +313,122 @@ void main() {
     endStudio(tester);
   });
 
+  testWidgets('thickness.gif', (tester) async {
+    // A flat card next to two thick ones, spinning together: edge-on the
+    // flat card vanishes while the thick ones show their edge.
+    const card = Size(150, 210);
+    const fps = 12;
+    const seconds = 3.2;
+    await startStudio(tester, const Size(620, 330));
+    final boundary = GlobalKey();
+    final controllers = List.generate(3, (_) => TiltShineController());
+    final cards = [
+      (
+        caption: 'Flat',
+        code: 'edge: null',
+        edge: null,
+        shine: _presets[1].shine,
+        face: _presets[1].face,
+      ),
+      (
+        caption: 'Thickness 6',
+        code: 'EdgeConfig(thickness: 6)',
+        edge: const EdgeConfig(thickness: 6, color: Color(0xFFE6C35C)),
+        shine: _presets[2].shine,
+        face: _presets[2].face,
+      ),
+      (
+        caption: 'Thickness 14',
+        code: 'EdgeConfig(thickness: 14)',
+        edge: const EdgeConfig(thickness: 14, color: Color(0xFFB9A6FF)),
+        shine: _presets[4].shine,
+        face: _presets[4].face,
+      ),
+    ];
+    await tester.pumpWidget(
+      stage(
+        RepaintBoundary(
+          key: boundary,
+          child: ColoredBox(
+            color: stageColor,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _slot(
+                            card,
+                            TiltShineCard(
+                              controller: controllers[i],
+                              tilt: const TiltConfig(maxAngle: 18),
+                              shine: cards[i].shine,
+                              shadow: const ShadowConfig(
+                                blurRadius: 18,
+                                maxShift: 8,
+                              ),
+                              edge: cards[i].edge,
+                              borderRadius: BorderRadius.circular(14),
+                              child: cards[i].face,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Caption(cards[i].caption, subtitle: cards[i].code),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Rest tilted so the edge shows, then a slow full turn that lingers
+    // near edge-on.
+    const rest = 0.22;
+    final frames = await captureLoop(
+      tester,
+      boundary,
+      count: (fps * seconds).round(),
+      pose: (t) {
+        double spin;
+        Offset tilt;
+        if (t < rest) {
+          final u = math.sin(math.pi * t / rest);
+          tilt = Offset(0.75 * u, -0.45 * u);
+          spin = 0;
+        } else {
+          final u = (t - rest) / (1 - rest);
+          // Slower around 90° and 270°, where the edge faces the viewer.
+          spin = 360 * u - 18 * math.sin(4 * math.pi * u);
+          tilt = Offset(0, -0.35 * math.sin(math.pi * u));
+        }
+        for (final c in controllers) {
+          c
+            ..setTilt(tilt, animate: false)
+            ..spinTo(spin, animate: false);
+        }
+      },
+    );
+    final size = await writeGif(
+      tester,
+      '$_screenshots/thickness.gif',
+      frames,
+      fps: fps,
+      dither: false,
+    );
+    debugPrint(
+      'thickness.gif ${frames.first.width}x${frames.first.height} '
+      '${frames.length} frames @ $fps fps: ${size ~/ 1024} KB',
+    );
+    endStudio(tester);
+  });
+
   testWidgets('flip_and_parallax.gif', (tester) async {
     const fps = 15;
     const seconds = 2.8;

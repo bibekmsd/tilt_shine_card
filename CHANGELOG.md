@@ -1,3 +1,7 @@
+## 1.1.1 - 2026-12-25
+
+* Docs: an animation of card thickness in the README and on pub.dev.
+
 ## 1.1.0 - 2026-12-25
 
 ### New

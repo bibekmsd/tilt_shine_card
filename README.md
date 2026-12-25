@@ -212,6 +212,10 @@ Give the card a solid edge, like the side of a real card, coin or tile. It
 shows as the card tilts, and edge-on, mid-spin, the card is a strip of that
 thickness instead of disappearing.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/screenshots/thickness.gif" width="620" alt="A flat card and two thick cards spinning together: edge-on, the flat card vanishes while the thick ones show a solid gold and purple edge.">
+</p>
+
 ```dart
 TiltShineCard(
   edge: const EdgeConfig(
