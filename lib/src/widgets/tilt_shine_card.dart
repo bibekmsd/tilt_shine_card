@@ -658,13 +658,31 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   static final Matrix4 _mirror = Matrix4.rotationY(math.pi);
 
-  /// Shows [front] or [back] depending on the spin. Faces seen from behind
-  /// are mirrored back so they read correctly. The tree has the same shape
+  /// Whether the face turned toward the viewer can be seen. Each face of a
+  /// thick card lies half the thickness from the card's center, so close to
+  /// edge-on the viewer is in front of neither and sees only the edge.
+  bool _faceVisible(TiltFrame frame) {
+    final edge = widget.edge;
+    if (edge == null || edge.thickness <= 0) return true;
+    final facing =
+        math.cos(frame.angleX * math.pi / 180) *
+        math.cos((frame.spin + frame.angleY) * math.pi / 180);
+    return facing.abs() > widget.tilt.perspective * edge.thickness / 2;
+  }
+
+  /// Shows [front] or [back] depending on the side facing the viewer, or
+  /// neither unless [faceVisible]. Faces seen from behind are mirrored back
+  /// so they read correctly. The tree has the same shape
   /// with or without a back, and whichever way the card faces, so both faces
   /// keep their state when the spin or [TiltShineCard.back] changes.
-  Widget _buildFaces(Widget front, Widget? back, bool showsBack) {
+  Widget _buildFaces(
+    Widget front,
+    Widget? back, {
+    required bool showsBack,
+    required bool faceVisible,
+  }) {
     // Without a back, the front shows on both sides.
-    final frontVisible = back == null || !showsBack;
+    final frontVisible = faceVisible && (back == null || !showsBack);
     final mirrorFront = back == null && showsBack;
     return Stack(
       fit: StackFit.passthrough,
@@ -679,7 +697,7 @@ class _TiltShineCardState extends State<TiltShineCard>
         ),
         Positioned.fill(
           child: _Face(
-            visible: back != null && showsBack,
+            visible: faceVisible && back != null && showsBack,
             child: Transform(
               alignment: Alignment.center,
               transform: _mirror,
@@ -702,7 +720,12 @@ class _TiltShineCardState extends State<TiltShineCard>
 
     Widget card = TiltScope(
       frame: frame,
-      child: _buildFaces(front, back, frame.showsBack),
+      child: _buildFaces(
+        front,
+        back,
+        showsBack: frame.showsBack,
+        faceVisible: _faceVisible(frame),
+      ),
     );
 
     // Always in the tree, so the faces keep their state when the shine

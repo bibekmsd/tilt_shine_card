@@ -59,7 +59,10 @@ abstract final class TiltMath {
   static ({double x, double y}) toAngles(Offset tilt, double maxAngle) =>
       (x: -tilt.dy * maxAngle, y: tilt.dx * maxAngle);
 
-  /// Whether a card spun by [spinDegrees] shows its back face.
+  /// Whether a card turned by [spinDegrees] shows its back face.
+  ///
+  /// [spinDegrees] is the total angle around the vertical axis: the spin plus
+  /// the tilt's rotation around that axis.
   static bool showsBack(double spinDegrees) {
     final a = spinDegrees % 360;
     return a > 90 && a < 270;

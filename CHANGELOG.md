@@ -1,3 +1,13 @@
+## 1.1.2 - 2026-12-30
+
+### Fixed
+
+* A card that is both tilted and spun no longer shows the wrong face,
+  mirrored, near edge-on. `TiltShineController.showsBack` and
+  `TiltFrame.showsBack` now count the tilt as well as the spin.
+* Edge-on, a card with an `EdgeConfig` shows only its edge, without a
+  mirrored sliver of a face beside it.
+
 ## 1.1.1 - 2026-12-25
 
 * Docs: an animation of card thickness in the README and on pub.dev.

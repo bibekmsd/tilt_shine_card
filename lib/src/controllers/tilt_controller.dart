@@ -125,8 +125,9 @@ class TiltShineController extends ChangeNotifier {
   /// wrapped: after two full turns this is 720.
   double get spin => _host?.currentSpin ?? _spin;
 
-  /// Whether the card's back face is facing the viewer.
-  bool get showsBack => TiltMath.showsBack(spin);
+  /// Whether the card's back face is facing the viewer, counting both the
+  /// [spin] and the [tilt].
+  bool get showsBack => TiltMath.showsBack(spin + angles.y);
 
   /// Whether the card ignores touch and mouse input.
   bool get isFrozen => _frozen;

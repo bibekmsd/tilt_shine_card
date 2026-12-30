@@ -33,8 +33,9 @@ class TiltFrame {
   /// Not wrapped: two full turns is 720.
   final double spin;
 
-  /// Whether the back face is currently facing the viewer.
-  bool get showsBack => TiltMath.showsBack(spin);
+  /// Whether the back face is currently facing the viewer, counting both the
+  /// [spin] and the [tilt].
+  bool get showsBack => TiltMath.showsBack(spin + angleY);
 
   /// Where light hits the card, combining [tilt] with the [spin], so
   /// reflections sweep across the surface as the card turns. Each component
