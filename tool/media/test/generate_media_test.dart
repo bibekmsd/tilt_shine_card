@@ -259,6 +259,162 @@ void main() {
     endStudio(tester);
   });
 
+  testWidgets('materials_grid.png', (tester) async {
+    const materials = <(String, String, ShineConfig, List<Color>)>[
+      (
+        'Pearl',
+        'pearlescent()',
+        ShineConfig.pearlescent(intensity: 0.6),
+        [Color(0xFF7E8AA8), Color(0xFFB79AB8)],
+      ),
+      (
+        'Brushed',
+        'brushedMetal()',
+        ShineConfig.brushedMetal(),
+        [Color(0xFF3E4650), Color(0xFF23282E)],
+      ),
+      (
+        'Ice',
+        'crackedIce()',
+        ShineConfig.crackedIce(),
+        [Color(0xFF1E3A6E), Color(0xFF3A2A78)],
+      ),
+      (
+        'Carbon',
+        'carbonFiber()',
+        ShineConfig.carbonFiber(intensity: 0.7),
+        [Color(0xFF20242A), Color(0xFF101215)],
+      ),
+      (
+        'Glass',
+        'glass()',
+        ShineConfig.glass(),
+        [Color(0xFF00695C), Color(0xFF12324A)],
+      ),
+      (
+        'Foil',
+        'embossedFoil()',
+        ShineConfig.embossedFoil(),
+        [Color(0xFF6B4A12), Color(0xFF3A2708)],
+      ),
+      (
+        'Diamond',
+        'diamond()',
+        ShineConfig.diamond(),
+        [Color(0xFF26304F), Color(0xFF141826)],
+      ),
+      (
+        'Prism',
+        'prismatic()',
+        ShineConfig.prismatic(),
+        [Color(0xFF2B2545), Color(0xFF151326)],
+      ),
+      (
+        'Aurora',
+        'aurora()',
+        ShineConfig.aurora(),
+        [Color(0xFF0C2233), Color(0xFF0A0F24)],
+      ),
+      (
+        'Chrome',
+        'chrome()',
+        ShineConfig.chrome(),
+        [Color(0xFF5B6673), Color(0xFF39414B)],
+      ),
+      (
+        'Matte',
+        'matteMetallic()',
+        ShineConfig.matteMetallic(),
+        [Color(0xFF5A4A42), Color(0xFF2E2622)],
+      ),
+      (
+        'Layered',
+        'layered([...])',
+        ShineConfig.layered([
+          ShineConfig.brushedMetal(intensity: 0.5),
+          ShineConfig.diamond(intensity: 0.3),
+        ]),
+        [Color(0xFF4A3A6B), Color(0xFF221A38)],
+      ),
+    ];
+    await startStudio(tester, const Size(1320, 720));
+    final boundary = GlobalKey();
+    final controllers = List.generate(
+      materials.length,
+      (_) => TiltShineController(),
+    );
+    Widget tile(int i) {
+      final (name, code, shine, colors) = materials[i];
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _slot(
+              const Size(170, 238),
+              TiltShineCard(
+                controller: controllers[i],
+                tilt: const TiltConfig(maxAngle: 16),
+                shine: shine,
+                shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+                borderRadius: BorderRadius.circular(14),
+                child: ShowcaseFace(
+                  name: name,
+                  icon: Icons.auto_awesome,
+                  colors: colors,
+                  accent: const Color(0xFFF2F2F2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Caption(name, subtitle: '.$code'),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(
+      stage(
+        background: Colors.transparent,
+        Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              decoration: BoxDecoration(
+                color: stageColor,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var row = 0; row < 2; row++)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = row * 6; i < row * 6 + 6; i++) tile(i),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < materials.length; i++) {
+      final a = -0.6 + i * 0.1;
+      controllers[i].setTilt(
+        Offset(0.5 * math.cos(a), -0.4 + 0.05 * (i % 2)),
+        animate: false,
+      );
+    }
+    await tester.pump();
+    final size = await writePng(tester, '$_media/materials_grid.png', boundary);
+    debugPrint('materials_grid.png: ${size ~/ 1024} KB');
+    endStudio(tester);
+  });
+
   testWidgets('holographic_tilt.gif', (tester) async {
     // The first screenshot: pub.dev uses its first frame as the thumbnail,
     // so the loop starts tilted with the shine across the card.

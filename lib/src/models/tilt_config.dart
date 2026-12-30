@@ -1,5 +1,6 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 /// Which axes a card is allowed to rotate around.
 enum TiltAxis {
@@ -30,6 +31,8 @@ class TiltConfig {
     this.resetDuration = const Duration(milliseconds: 450),
     this.resetCurve = Curves.easeOutCubic,
     this.respectReducedMotion = true,
+    this.releaseSpring,
+    this.pivot = Alignment.center,
   }) : assert(maxAngle >= 0 && maxAngle <= 90),
        assert(perspective >= 0),
        assert(hoverScale > 0);
@@ -77,6 +80,28 @@ class TiltConfig {
   /// Programmatic changes through the controller still animate.
   final bool respectReducedMotion;
 
+  /// A spring that moves the card back to flat after release, instead of
+  /// [resetDuration] and [resetCurve]. It carries on the card's speed at
+  /// release, and swings past flat if it is loose. [bouncySpring] is a good
+  /// start.
+  final SpringDescription? releaseSpring;
+
+  /// The point the card tilts, spins and scales around. The center by
+  /// default.
+  ///
+  /// Around any other point, corners move further than usual, and a spin
+  /// swings the card around the point like a door on its hinge: half a turn
+  /// around [Alignment.centerRight] lands it one card width to the right.
+  /// Leave room for it.
+  final Alignment pivot;
+
+  /// A [releaseSpring] that swings past flat once or twice.
+  static const SpringDescription bouncySpring = SpringDescription(
+    mass: 1,
+    stiffness: 170,
+    damping: 12,
+  );
+
   /// [maxAngle] in radians.
   double get maxAngleRadians => maxAngle * 0.017453292519943295;
 
@@ -94,6 +119,8 @@ class TiltConfig {
     Duration? resetDuration,
     Curve? resetCurve,
     bool? respectReducedMotion,
+    SpringDescription? releaseSpring,
+    Alignment? pivot,
   }) {
     return TiltConfig(
       maxAngle: maxAngle ?? this.maxAngle,
@@ -108,6 +135,8 @@ class TiltConfig {
       resetDuration: resetDuration ?? this.resetDuration,
       resetCurve: resetCurve ?? this.resetCurve,
       respectReducedMotion: respectReducedMotion ?? this.respectReducedMotion,
+      releaseSpring: releaseSpring ?? this.releaseSpring,
+      pivot: pivot ?? this.pivot,
     );
   }
 
@@ -125,7 +154,11 @@ class TiltConfig {
       other.followDuration == followDuration &&
       other.resetDuration == resetDuration &&
       other.resetCurve == resetCurve &&
-      other.respectReducedMotion == respectReducedMotion;
+      other.respectReducedMotion == respectReducedMotion &&
+      other.releaseSpring?.mass == releaseSpring?.mass &&
+      other.releaseSpring?.stiffness == releaseSpring?.stiffness &&
+      other.releaseSpring?.damping == releaseSpring?.damping &&
+      other.pivot == pivot;
 
   @override
   int get hashCode => Object.hash(
@@ -141,5 +174,9 @@ class TiltConfig {
     resetDuration,
     resetCurve,
     respectReducedMotion,
+    releaseSpring?.mass,
+    releaseSpring?.stiffness,
+    releaseSpring?.damping,
+    pivot,
   );
 }

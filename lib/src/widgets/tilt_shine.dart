@@ -46,31 +46,43 @@ class TiltShine extends StatefulWidget {
   State<TiltShine> createState() => _TiltShineState();
 }
 
-class _TiltShineState extends State<TiltShine>
-    with ShineEffectStateMixin<TiltShine> {
-  @override
-  ShineConfig get shineConfig => widget.shine;
+class _TiltShineState extends State<TiltShine> {
+  late final ShineStack _shine = ShineStack(() {
+    if (mounted) setState(() {});
+  });
 
   @override
   void initState() {
     super.initState();
-    syncShineEffect();
+    _shine.update(widget.shine);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shine.resolveImages(context);
   }
 
   @override
   void didUpdateWidget(TiltShine oldWidget) {
     super.didUpdateWidget(oldWidget);
-    syncShineEffect();
+    _shine
+      ..update(widget.shine)
+      ..resolveImages(context);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final frame = TiltScope.of(context);
-    return ShineMask(
-      active: shineVisible(frame),
-      blendMode: widget.shine.blendMode ?? BlendMode.srcATop,
-      shaderCallback: (bounds) => shineShader(bounds, frame),
-      child: widget.child,
-    );
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => ShineMask(
+    passes: _shine.passes(
+      TiltScope.of(context),
+      defaultBlendMode: BlendMode.srcATop,
+    ),
+    child: widget.child,
+  );
 }

@@ -11,15 +11,40 @@ export 'src/effects/holographic_effect.dart'
         GalaxyEffect,
         HolographicEffect,
         HolographicShader;
+export 'src/effects/lenticular_effect.dart' show TiltLenticular;
+export 'src/effects/material_effects.dart'
+    show
+        AuroraEffect,
+        BrushedMetalEffect,
+        CarbonFiberEffect,
+        ChromeEffect,
+        CrackedIceEffect,
+        DiamondEffect,
+        EmbossedFoilEffect,
+        GlassEffect,
+        MatteMetallicEffect,
+        PearlescentEffect,
+        PrismaticEffect,
+        TexturedEffect;
 export 'src/effects/parallax_effect.dart' show TiltParallax;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
-export 'src/models/edge_config.dart' show EdgeConfig;
+export 'src/models/card_events.dart' show CardHaptics, CardSide, HapticType;
+export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
+export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
+export 'src/models/light_config.dart' show LightConfig;
+export 'src/models/material_maps.dart' show MaterialMaps;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;
-export 'src/models/spin_config.dart' show SpinConfig;
+export 'src/models/spin_config.dart' show SpinConfig, SpinDirection;
+export 'src/models/tilt_animation.dart' show TiltAnimation, TiltPose;
 export 'src/models/tilt_config.dart' show TiltAxis, TiltConfig;
+export 'src/models/tilt_quality.dart' show TiltQuality;
 export 'src/utils/tilt_math.dart' show TiltMath;
+export 'src/widgets/card_deck.dart' show CardDeck, CardDeckController;
+export 'src/widgets/card_inspector.dart' show CardInspector, showCardInspector;
+export 'src/widgets/card_reveal.dart'
+    show CardReveal, CardRevealController, ControlledCardBuilder;
 export 'src/widgets/tilt_card.dart' show TiltCard;
 export 'src/widgets/tilt_scope.dart' show TiltFrame, TiltScope;
 export 'src/widgets/tilt_shine.dart' show TiltShine;

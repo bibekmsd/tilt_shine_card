@@ -1,3 +1,62 @@
+## 1.2.0 - Unreleased
+
+Everything here is optional. Without the new parameters, cards look and
+behave as in 1.1.2.
+
+### Shine
+
+* Eleven materials, each with its own fragment shader and a gradient
+  fallback: `ShineConfig.pearlescent`, `brushedMetal`, `crackedIce`,
+  `carbonFiber`, `glass`, `embossedFoil`, `diamond`, `prismatic`, `aurora`,
+  `chrome` and `matteMetallic`. Their `type` is `ShineType.custom`, so
+  exhaustive `switch`es over `ShineType` still compile.
+* `ShineConfig.textured(MaterialMaps(...))`: your own foil, normal,
+  roughness, metallic and height maps.
+* `ShineConfig.layered([...])`: several shines on top of each other.
+* `TiltShineCard.backShine`: a different shine for the back.
+* `TiltShineCard.light` (`LightConfig`): position, elevation, colour and
+  intensity of the light, for the shine, the shadow and the edge.
+* `TiltShineCard.quality` (`TiltQuality`): fewer layers or gradients
+  instead of shaders, fixed or adapted to the frame time.
+
+### Movement
+
+* `TiltShineCard.animation` (`TiltAnimation`): `orbit`, `float`, `sway`,
+  `breathe`, `showcase`, `shineSweep`, `reveal` and `celebrate`, or your
+  own. They pause while the card is touched, and do not run with reduced
+  motion. `TiltShineController.play` runs one once, `stop` ends it.
+* `SpinConfig.direction`: swipe up and down, or both ways. Also
+  `TiltShineController.spinX`, `spinXTo`, `spinXBy` and
+  `flip(vertical: ...)`. The back is the right way up either way.
+* `TiltConfig.releaseSpring`: spring back to flat after release.
+* `TiltConfig.pivot`: tilt around any point.
+* `TiltShineController.frame`: the card as it shows, including a running
+  animation. `tilt` and `spin` leave the animation out.
+
+### Shape and edge
+
+* `TiltShineCard.shape`: any `ShapeBorder`, also for the shadow and the
+  edge. New `PolygonCardBorder` and `PathCardBorder`.
+* `EdgeConfig.bevel`, `highlight` and `texture` (brushed or ridged).
+
+### Events
+
+* `onTiltStart`, `onTiltUpdate`, `onTiltEnd`, `onSpinStart`, `onSpinEnd`,
+  `onFlip`, `onSettle` and `onAnimationEnd` on `TiltShineCard`.
+* `TiltShineCard.haptics` (`CardHaptics`): feedback on flip and settle.
+
+### New widgets
+
+* `CardDeck`: a stack to swipe, shuffle and fan out.
+* `CardReveal`: a face-down card that turns over with sparkles.
+* `CardInspector` and `showCardInspector`: turn freely, and zoom.
+* `TiltLenticular`: a different picture at each angle.
+
+### Fixed
+
+* Listeners of a `TiltShineController` may call `setState` when rebuilding
+  the card changes its tilt. Before, this could throw.
+
 ## 1.1.2 - 2026-12-30
 
 ### Fixed

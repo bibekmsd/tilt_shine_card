@@ -15,6 +15,7 @@ uniform vec4 uColor1;
 uniform vec4 uColor2;
 uniform vec4 uColor3;
 uniform float uColorCount; // 1..4
+uniform vec3 uLightColor;   // colour of the light, white by default
 
 out vec4 fragColor;
 
@@ -65,5 +66,5 @@ void main() {
 
   vec3 color = foil + glare * 0.45 + glitter * 0.6;
   float alpha = clamp(uOpacity * (0.55 + 0.45 * glare + glitter * 0.4), 0.0, 1.0);
-  fragColor = vec4(clamp(color, 0.0, 1.0) * alpha, alpha);
+  fragColor = vec4(clamp(color, 0.0, 1.0) * uLightColor * alpha, alpha);
 }

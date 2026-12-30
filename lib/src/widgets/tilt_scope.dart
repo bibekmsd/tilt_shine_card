@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../models/light_config.dart';
 import '../utils/tilt_math.dart';
 
 /// A snapshot of a card's tilt, handed to effects and descendants.
@@ -13,6 +14,9 @@ class TiltFrame {
     this.presence = 0,
     this.maxAngle = 0,
     this.spin = 0,
+    this.spinX = 0,
+    this.lighting,
+    this.lightOffset = Offset.zero,
   });
 
   /// A flat card that is not being interacted with.
@@ -33,17 +37,48 @@ class TiltFrame {
   /// Not wrapped: two full turns is 720.
   final double spin;
 
-  /// Whether the back face is currently facing the viewer, counting both the
-  /// [spin] and the [tilt].
-  bool get showsBack => TiltMath.showsBack(spin + angleY);
+  /// How far the card has been spun around its horizontal axis, in degrees.
+  /// Not wrapped.
+  final double spinX;
 
-  /// Where light hits the card, combining [tilt] with the [spin], so
-  /// reflections sweep across the surface as the card turns. Each component
-  /// ranges from -1 to 1.
+  /// The card's light, or `null` for the default one.
+  final LightConfig? lighting;
+
+  /// How far an animation has moved the light, on the scale of [light].
+  final Offset lightOffset;
+
+  /// Whether the back face is currently facing the viewer, counting both the
+  /// spin and the [tilt].
+  bool get showsBack =>
+      spinX == 0 ? TiltMath.showsBack(spin + angleY) : facing < -1e-9;
+
+  /// How directly the front faces the viewer: 1 straight on, 0 edge-on,
+  /// negative when the back shows.
+  double get facing =>
+      TiltMath.facing(angleX: angleX, angleY: angleY, spin: spin, spinX: spinX);
+
+  /// Where light hits the card, combining [tilt] with the spin, so
+  /// reflections sweep across the surface as the card turns, and with the
+  /// position of the card's [lighting]. Each component ranges from -1 to 1.
   Offset get light {
-    if (spin == 0) return tilt;
-    final s = math.sin(spin * math.pi / 180);
-    return Offset((tilt.dx + s).clamp(-1.0, 1.0), tilt.dy);
+    final lighting = this.lighting;
+    if (lighting == null && lightOffset == Offset.zero) return turn;
+    return TiltMath.clampTilt(
+      turn * (lighting?.followTilt ?? 1) +
+          (lighting?.position ?? Offset.zero) +
+          lightOffset,
+    );
+  }
+
+  /// The part of [light] that comes from the card being turned. Zero for a
+  /// flat card, wherever its light is.
+  Offset get turn {
+    if (spin == 0 && spinX == 0) return tilt;
+    const rad = math.pi / 180;
+    return Offset(
+      (tilt.dx + math.sin(spin * rad)).clamp(-1.0, 1.0),
+      spinX == 0 ? tilt.dy : (tilt.dy - math.sin(spinX * rad)).clamp(-1.0, 1.0),
+    );
   }
 
   /// How far the card is from flat, from 0 to 1.
@@ -61,15 +96,20 @@ class TiltFrame {
       other.tilt == tilt &&
       other.presence == presence &&
       other.maxAngle == maxAngle &&
-      other.spin == spin;
+      other.spin == spin &&
+      other.spinX == spinX &&
+      other.lighting == lighting &&
+      other.lightOffset == lightOffset;
 
   @override
-  int get hashCode => Object.hash(tilt, presence, maxAngle, spin);
+  int get hashCode =>
+      Object.hash(tilt, presence, maxAngle, spin, spinX, lighting, lightOffset);
 
   @override
   String toString() =>
       'TiltFrame(tilt: $tilt, presence: ${presence.toStringAsFixed(2)}, '
-      'spin: ${spin.toStringAsFixed(1)})';
+      'spin: ${spin.toStringAsFixed(1)}'
+      '${spinX == 0 ? '' : ', spinX: ${spinX.toStringAsFixed(1)}'})';
 }
 
 /// Exposes the enclosing card's [TiltFrame] to its descendants.

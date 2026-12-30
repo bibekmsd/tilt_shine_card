@@ -4,8 +4,10 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../models/tilt_animation.dart';
 import '../utils/card_capture.dart';
 import '../utils/tilt_math.dart';
+import '../widgets/tilt_scope.dart';
 
 /// Where a tilt given to [TiltShineController.setTilt] or
 /// [TiltShineController.setAngles] comes from.
@@ -47,12 +49,34 @@ abstract interface class TiltControllerHost {
   /// Current spin around the vertical axis, in degrees.
   double get currentSpin;
 
-  /// Animates the spin to [degrees].
+  /// Animates the spin around the vertical axis to [degrees].
   void animateSpinTo(
     double degrees, {
     required Duration duration,
     required Curve curve,
   });
+
+  /// Current spin around the horizontal axis, in degrees.
+  double get currentSpinX;
+
+  /// Animates the spin around the horizontal axis to [degrees].
+  void animateSpinXTo(
+    double degrees, {
+    required Duration duration,
+    required Curve curve,
+  });
+
+  /// Whether the card flips around its horizontal axis.
+  bool get flipsVertically;
+
+  /// What is on the screen, including a running animation.
+  TiltFrame get currentFrame;
+
+  /// Runs [animation] once. Completes when it ends or is interrupted.
+  Future<void> playAnimation(TiltAnimation animation);
+
+  /// Ends an animation started with [playAnimation], if one is running.
+  void stopPlaying();
 
   /// Called when the controller is frozen or unfrozen.
   void handleFreezeChanged(bool frozen, {required bool reset});
@@ -94,6 +118,7 @@ class TiltShineController extends ChangeNotifier {
   ({double x, double y})? _pendingAngles;
   bool _frozen = false;
   double _spin = 0;
+  double _spinX = 0;
   bool _attaching = false;
 
   /// Whether a card is currently using this controller.
@@ -125,9 +150,20 @@ class TiltShineController extends ChangeNotifier {
   /// wrapped: after two full turns this is 720.
   double get spin => _host?.currentSpin ?? _spin;
 
-  /// Whether the card's back face is facing the viewer, counting both the
-  /// [spin] and the [tilt].
-  bool get showsBack => TiltMath.showsBack(spin + angles.y);
+  /// How far the card is spun around its horizontal axis, in degrees. Not
+  /// wrapped.
+  double get spinX => _host?.currentSpinX ?? _spinX;
+
+  /// The card as it is on the screen, including the movement of a running
+  /// [TiltAnimation], which [tilt], [angles], [spin] and [spinX] leave out.
+  TiltFrame get frame =>
+      _host?.currentFrame ?? TiltFrame(tilt: _tilt, spin: _spin, spinX: _spinX);
+
+  /// Whether the card's back face is facing the viewer, counting the
+  /// [spin], [spinX], the [tilt] and a running animation.
+  bool get showsBack => _host == null && _spinX == 0
+      ? TiltMath.showsBack(_spin + angles.y)
+      : frame.showsBack;
 
   /// Whether the card ignores touch and mouse input.
   bool get isFrozen => _frozen;
@@ -231,23 +267,90 @@ class TiltShineController extends ChangeNotifier {
     curve: curve,
   );
 
+  /// Spins the card to [degrees] around its horizontal axis, top over
+  /// bottom. `0` is the front, `180` the back, which is then the right way
+  /// up. Works with or without a [SpinConfig].
+  void spinXTo(
+    double degrees, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 700),
+    Curve curve = Curves.easeInOutCubic,
+  }) {
+    final host = _host;
+    if (host == null) {
+      _spinX = degrees;
+      notifyListeners();
+      return;
+    }
+    host.animateSpinXTo(
+      degrees,
+      duration: animate ? duration : Duration.zero,
+      curve: curve,
+    );
+  }
+
+  /// Spins the card by [degrees] around its horizontal axis, from the face
+  /// nearest to where it is now.
+  void spinXBy(
+    double degrees, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 700),
+    Curve curve = Curves.easeInOutCubic,
+  }) => spinXTo(
+    TiltMath.nearestFace(spinX) + degrees,
+    animate: animate,
+    duration: duration,
+    curve: curve,
+  );
+
   /// Turns the card over: front to back, or back to front.
+  ///
+  /// It turns around its horizontal axis if [vertical] is true, and around
+  /// the vertical one if it is false. By default the card's
+  /// [SpinConfig.direction] decides.
   void flip({
     Duration duration = const Duration(milliseconds: 700),
     Curve curve = Curves.easeInOutCubic,
-  }) => spinBy(180, duration: duration, curve: curve);
+    bool? vertical,
+  }) => vertical ?? _host?.flipsVertically ?? false
+      ? spinXBy(180, duration: duration, curve: curve)
+      : spinBy(180, duration: duration, curve: curve);
 
   /// Turns the card to its front by the shortest way.
-  void showFront({Duration duration = const Duration(milliseconds: 700)}) {
-    final turns = (spin / 360).roundToDouble();
-    spinTo(turns * 360, duration: duration);
-  }
+  void showFront({Duration duration = const Duration(milliseconds: 700)}) =>
+      _showSide(back: false, duration: duration);
 
   /// Turns the card to its back by the shortest way.
-  void showBack({Duration duration = const Duration(milliseconds: 700)}) {
-    final turns = ((spin - 180) / 360).roundToDouble();
-    spinTo(turns * 360 + 180, duration: duration);
+  void showBack({Duration duration = const Duration(milliseconds: 700)}) =>
+      _showSide(back: true, duration: duration);
+
+  void _showSide({required bool back, required Duration duration}) {
+    double nearest(double from, {required bool half}) => half
+        ? ((from - 180) / 360).roundToDouble() * 360 + 180
+        : (from / 360).roundToDouble() * 360;
+    final vertical = _host?.flipsVertically ?? false;
+    spinTo(nearest(spin, half: back && !vertical), duration: duration);
+    final x = nearest(spinX, half: back && vertical);
+    if (x != spinX) spinXTo(x, duration: duration);
   }
+
+  /// Runs [animation] once, whatever its [TiltAnimation.repeat], in place of
+  /// the card's own animation, which then resumes.
+  ///
+  /// ```dart
+  /// await controller.play(const TiltAnimation.celebrate());
+  /// ```
+  ///
+  /// Completes when it ends or is cut short, for example by the user
+  /// touching the card or by another animation. Without an attached card,
+  /// while the card is frozen, or when motion should be reduced, it
+  /// completes at once.
+  Future<void> play(TiltAnimation animation) =>
+      _host?.playAnimation(animation) ?? Future<void>.value();
+
+  /// Cuts an animation started with [play] short. The card goes on to rest
+  /// from where it is, on its nearest face, and its own animation resumes.
+  void stop() => _host?.stopPlaying();
 
   /// Animates the card back to flat.
   void reset({
@@ -257,13 +360,16 @@ class TiltShineController extends ChangeNotifier {
   }) =>
       setTilt(Offset.zero, animate: animate, duration: duration, curve: curve);
 
-  /// Stops reacting to touch and mouse input, keeping the current angle or
-  /// moving to [at] if given.
+  /// Stops reacting to touch and mouse input and pauses the card's
+  /// animation, keeping the current angle or moving to [at] if given.
   void freeze([Offset? at]) {
+    if (!_frozen) {
+      _frozen = true;
+      _host?.handleFreezeChanged(true, reset: false);
+    } else if (at == null) {
+      return;
+    }
     if (at != null) setTilt(at);
-    if (_frozen) return;
-    _frozen = true;
-    _host?.handleFreezeChanged(true, reset: false);
     notifyListeners();
   }
 
@@ -326,7 +432,8 @@ class TiltShineController extends ChangeNotifier {
           curve: Curves.linear,
           source: TiltSource.programmatic,
         )
-        ..animateSpinTo(_spin, duration: Duration.zero, curve: Curves.linear);
+        ..animateSpinTo(_spin, duration: Duration.zero, curve: Curves.linear)
+        ..animateSpinXTo(_spinX, duration: Duration.zero, curve: Curves.linear);
       if (_frozen) host.handleFreezeChanged(true, reset: false);
     } finally {
       _attaching = false;
@@ -345,6 +452,7 @@ class TiltShineController extends ChangeNotifier {
     if (!identical(_host, host)) return;
     _tilt = host.currentTilt;
     _spin = host.currentSpin;
+    _spinX = host.currentSpinX;
     _host = null;
   }
 }

@@ -1,6 +1,6 @@
 name: tilt_shine_card
 description: "3D tilt card effect for Flutter: holographic foil, glare and metallic shine, parallax, swipe-to-spin and PNG export. Wraps any widget, no dependencies."
-version: 1.1.2
+version: 1.2.0
 repository: https://github.com/bibekmsd/tilt_shine_card
 issue_tracker: https://github.com/bibekmsd/tilt_shine_card/issues
 topics:
@@ -39,3 +39,15 @@ flutter:
     - shaders/cosmos.frag
     - shaders/galaxy.frag
     - shaders/etched.frag
+    - shaders/pearlescent.frag
+    - shaders/brushed_metal.frag
+    - shaders/cracked_ice.frag
+    - shaders/carbon_fiber.frag
+    - shaders/glass.frag
+    - shaders/embossed_foil.frag
+    - shaders/diamond.frag
+    - shaders/prismatic.frag
+    - shaders/aurora.frag
+    - shaders/chrome.frag
+    - shaders/matte_metallic.frag
+    - shaders/textured.frag

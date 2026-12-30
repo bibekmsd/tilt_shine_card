@@ -29,6 +29,7 @@ class ShadowConfig {
   final double maxShift;
 
   /// The shadow for a card at [tilt], where each axis ranges from -1 to 1.
+  /// A light that is off centre adds its position to the tilt.
   BoxShadow toBoxShadow(Offset tilt) => BoxShadow(
     color: color,
     blurRadius: blurRadius,

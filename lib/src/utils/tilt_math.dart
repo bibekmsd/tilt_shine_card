@@ -72,19 +72,50 @@ abstract final class TiltMath {
   static double nearestFace(double degrees) =>
       (degrees / 180).roundToDouble() * 180;
 
+  /// How directly the front of a card faces the viewer: 1 straight on, 0
+  /// edge-on, negative when its back shows.
+  ///
+  /// All angles are in degrees. [angleX] and [angleY] are the tilt, applied
+  /// after the spin around the vertical ([spin]) and horizontal ([spinX])
+  /// axes, as in [transform].
+  static double facing({
+    required double angleX,
+    required double angleY,
+    double spin = 0,
+    double spinX = 0,
+  }) {
+    const rad = math.pi / 180;
+    final a = angleX * rad;
+    if (spinX == 0) return math.cos(a) * math.cos((angleY + spin) * rad);
+    final b = angleY * rad, c = spinX * rad, d = spin * rad;
+    return math.cos(a) *
+            (math.cos(b) * math.cos(c) * math.cos(d) -
+                math.sin(b) * math.sin(d)) -
+        math.sin(a) * math.sin(c) * math.cos(d);
+  }
+
   /// The perspective transform for a card at [tilt], spun around its
-  /// vertical axis by [spinRadians].
+  /// vertical axis by [spinRadians] and then around its horizontal axis by
+  /// [spinXRadians].
   static Matrix4 transform({
     required Offset tilt,
     required double maxAngleRadians,
     required double perspective,
     double scale = 1,
     double spinRadians = 0,
+    double spinXRadians = 0,
   }) {
-    return Matrix4.identity()
+    final m = Matrix4.identity()
       ..setEntry(3, 2, perspective)
-      ..rotateX(-tilt.dy * maxAngleRadians)
-      ..rotateY(tilt.dx * maxAngleRadians + spinRadians)
-      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+      ..rotateX(-tilt.dy * maxAngleRadians);
+    if (spinXRadians == 0) {
+      m.rotateY(tilt.dx * maxAngleRadians + spinRadians);
+    } else {
+      m
+        ..rotateY(tilt.dx * maxAngleRadians)
+        ..rotateX(spinXRadians)
+        ..rotateY(spinRadians);
+    }
+    return m..multiply(Matrix4.diagonal3Values(scale, scale, 1));
   }
 }

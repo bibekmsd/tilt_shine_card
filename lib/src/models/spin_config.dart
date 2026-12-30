@@ -1,7 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 
-/// Lets the user spin a card around its vertical axis by swiping sideways.
+/// Which way a card is swiped to spin it.
+enum SpinDirection {
+  /// Sideways, around the vertical axis.
+  horizontal,
+
+  /// Up and down, around the horizontal axis. The card then claims vertical
+  /// drags, so a list around it does not scroll from the card.
+  vertical,
+
+  /// Either way. Each swipe turns the card around one of the axes. Like
+  /// [vertical], this claims vertical drags.
+  both,
+}
+
+/// Lets the user spin a card by swiping it, sideways unless [direction] says
+/// otherwise.
 ///
 /// The card follows the finger or mouse while dragging, keeps spinning with
 /// momentum after a fling, and settles facing the front or the back.
@@ -14,6 +29,7 @@ class SpinConfig {
     this.snapToFace = true,
     this.spring = const SpringDescription(mass: 1, stiffness: 120, damping: 16),
     this.friction = 0.08,
+    this.direction = SpinDirection.horizontal,
   }) : assert(sensitivity > 0),
        assert(momentum >= 0),
        assert(friction > 0 && friction < 1);
@@ -37,6 +53,12 @@ class SpinConfig {
   /// Fraction of velocity kept after one second when [snapToFace] is off.
   final double friction;
 
+  /// Which way the card is swiped. Also decides how it flips from the
+  /// keyboard, the accessibility action and `TiltShineController.flip`:
+  /// around the horizontal axis for [SpinDirection.vertical], otherwise
+  /// around the vertical one.
+  final SpinDirection direction;
+
   /// Returns a copy with the given fields replaced.
   SpinConfig copyWith({
     double? sensitivity,
@@ -44,6 +66,7 @@ class SpinConfig {
     bool? snapToFace,
     SpringDescription? spring,
     double? friction,
+    SpinDirection? direction,
   }) {
     return SpinConfig(
       sensitivity: sensitivity ?? this.sensitivity,
@@ -51,6 +74,7 @@ class SpinConfig {
       snapToFace: snapToFace ?? this.snapToFace,
       spring: spring ?? this.spring,
       friction: friction ?? this.friction,
+      direction: direction ?? this.direction,
     );
   }
 
@@ -63,7 +87,8 @@ class SpinConfig {
       other.spring.mass == spring.mass &&
       other.spring.stiffness == spring.stiffness &&
       other.spring.damping == spring.damping &&
-      other.friction == friction;
+      other.friction == friction &&
+      other.direction == direction;
 
   @override
   int get hashCode => Object.hash(
@@ -74,5 +99,6 @@ class SpinConfig {
     spring.stiffness,
     spring.damping,
     friction,
+    direction,
   );
 }

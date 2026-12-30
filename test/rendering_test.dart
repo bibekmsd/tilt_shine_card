@@ -172,7 +172,8 @@ void main() {
       await tester.runAsync(HolographicShader.load);
       await tester.pump();
       final mask = _mask(tester);
-      Shader shader() => mask.shaderCallback(Offset.zero & mask.size);
+      Shader shader() =>
+          mask.passes.single.shaderCallback(Offset.zero & mask.size);
       expect(shader(), isA<ui.FragmentShader>());
 
       // Without the program the card falls back to the gradient, even

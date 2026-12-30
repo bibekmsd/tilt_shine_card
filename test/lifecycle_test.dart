@@ -189,4 +189,34 @@ void main() {
       await failed;
     });
   });
+
+  testWidgets('a rebuild that levels the card lets listeners call setState', (
+    tester,
+  ) async {
+    final controller = TiltShineController(initialTilt: const Offset(0.5, 0));
+    var axis = TiltAxis.both;
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          rebuild = setState;
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: TiltShineCard(
+              controller: controller,
+              tilt: TiltConfig(axis: axis, resetDuration: Duration.zero),
+              child: const SizedBox.expand(),
+            ),
+          );
+        },
+      ),
+    );
+    var notified = 0;
+    controller.addListener(() => rebuild(() => notified++));
+    rebuild(() => axis = TiltAxis.vertical);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(controller.tilt, Offset.zero);
+    expect(notified, greaterThan(0));
+  });
 }

@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tilt_shine_card/tilt_shine_card.dart';
 
 import 'designs.dart';
+import 'options.dart';
+import 'showroom.dart';
 
 void main() => runApp(const ExampleApp());
 
@@ -63,6 +68,9 @@ class _HomePageState extends State<HomePage> {
           Playground(design: cardDesigns[_selected]),
           const SizedBox(height: 16),
           _DesignPicker(selected: _selected, onSelected: _select),
+          const SizedBox(height: 32),
+          const _SectionTitle('Showroom'),
+          const Showroom(),
           const SizedBox(height: 32),
           const _SectionTitle('Gallery'),
           Gallery(selected: _selected, onOpen: _openInPlayground),
@@ -128,9 +136,12 @@ class Playground extends StatefulWidget {
 
 class _PlaygroundState extends State<Playground> {
   final _controller = TiltShineController();
-  late ShineType _type;
+  // The option in use, or null for the design's own shine.
+  Option<ShineConfig>? _shineOption;
   late double _intensity;
+  Option<TiltAnimation?> _animation = animationOptions.first;
   double _thickness = 0;
+  double _bevel = 0;
 
   @override
   void initState() {
@@ -153,7 +164,7 @@ class _PlaygroundState extends State<Playground> {
   }
 
   void _applyDesignDefaults() {
-    _type = widget.design.shine;
+    _shineOption = null;
     _intensity = widget.design.intensity;
   }
 
@@ -167,8 +178,24 @@ class _PlaygroundState extends State<Playground> {
     super.dispose();
   }
 
+  /// The option that the shown shine corresponds to.
+  Option<ShineConfig> get _selectedShine =>
+      _shineOption ??
+      switch (widget.design.shine) {
+        ShineType.metallic => shineOptions.firstWhere((o) => o.code == 'gold'),
+        final type => shineOptions.firstWhere((o) => o.value.type == type),
+      };
+
   ShineConfig get _shine =>
-      widget.design.shineConfig(type: _type, intensity: _intensity);
+      _shineOption?.value.copyWith(intensity: _intensity) ??
+      widget.design.shineConfig(intensity: _intensity);
+
+  void _selectShine(Option<ShineConfig> option) => setState(() {
+    _shineOption = option;
+    if (option.value.type != ShineType.none) {
+      _intensity = option.value.intensity;
+    }
+  });
 
   Future<void> _export() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -209,7 +236,14 @@ class _PlaygroundState extends State<Playground> {
               tilt: TiltConfig(maxAngle: design.maxAngle),
               shine: _shine,
               shadow: const ShadowConfig(),
-              edge: _thickness > 0 ? EdgeConfig(thickness: _thickness) : null,
+              edge: _thickness > 0
+                  ? EdgeConfig(
+                      thickness: _thickness,
+                      bevel: _bevel,
+                      highlight: _bevel > 0 ? 0.8 : 0,
+                    )
+                  : null,
+              animation: _animation.value,
               borderRadius: BorderRadius.circular(design.radius),
               spin: const SpinConfig(),
               back: design.back,
@@ -237,19 +271,25 @@ class _PlaygroundState extends State<Playground> {
           runSpacing: 6,
           alignment: WrapAlignment.center,
           children: [
-            for (final (type, label) in const [
-              (ShineType.none, 'None'),
-              (ShineType.glare, 'Glare'),
-              (ShineType.metallic, 'Metal'),
-              (ShineType.holographic, 'Holo'),
-              (ShineType.cosmos, 'Cosmos'),
-              (ShineType.galaxy, 'Galaxy'),
-              (ShineType.etched, 'Etched'),
-            ])
+            for (final option in shineOptions)
               ChoiceChip(
-                label: Text(label),
-                selected: _type == type,
-                onSelected: (_) => setState(() => _type = type),
+                label: Text(option.label),
+                selected: option == _selectedShine,
+                onSelected: (_) => _selectShine(option),
+              ),
+          ],
+        ),
+        const Divider(height: 24),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final option in animationOptions)
+              ChoiceChip(
+                label: Text(option.label),
+                selected: option == _animation,
+                onSelected: (_) => setState(() => _animation = option),
               ),
           ],
         ),
@@ -288,6 +328,14 @@ class _PlaygroundState extends State<Playground> {
           max: 24,
           onChanged: (v) => setState(() => _thickness = v.roundToDouble()),
         ),
+        _LabeledSlider(
+          label: 'Bevel',
+          value: _bevel,
+          display: '${_bevel.round()} px',
+          min: 0,
+          max: 12,
+          onChanged: (v) => setState(() => _bevel = v.roundToDouble()),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -314,7 +362,26 @@ class _PlaygroundState extends State<Playground> {
               icon: const Icon(Icons.ios_share),
               label: const Text('Export PNG'),
             ),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  unawaited(_controller.play(const TiltAnimation.celebrate())),
+              icon: const Icon(Icons.celebration),
+              label: const Text('Celebrate'),
+            ),
           ],
+        ),
+        const SizedBox(height: 16),
+        _CodePanel(
+          cardCode(
+            shine: _selectedShine,
+            intensity: _intensity,
+            animation: _animation,
+            maxAngle: maxAngle,
+            radius: design.radius,
+            thickness: _thickness,
+            bevel: _bevel,
+            twoSided: design.back != null,
+          ),
         ),
       ],
     );
@@ -334,6 +401,42 @@ class _PlaygroundState extends State<Playground> {
       },
     );
   }
+}
+
+/// The code for the card in the playground, ready to copy.
+class _CodePanel extends StatelessWidget {
+  const _CodePanel(this.code);
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Colors.black26,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 48, 16),
+          child: SelectableText(
+            code,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+        ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: IconButton(
+            tooltip: 'Copy code',
+            icon: const Icon(Icons.copy, size: 18),
+            onPressed: () =>
+                unawaited(Clipboard.setData(ClipboardData(text: code))),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _LabeledSlider extends StatelessWidget {

@@ -7,8 +7,9 @@
 
 Turn **any Flutter widget** into an interactive 3D card. It tilts toward the
 finger or mouse and reflects light with glare, metallic or holographic shine.
-You can also add parallax depth layers, shine only selected parts, drive the
-card from code, and export it as a PNG.
+You can also stack materials such as brushed metal and cracked ice, let the
+card move by itself, add parallax depth layers, give it any shape and
+thickness, drive it from code, and export it as a PNG.
 
 Use it for credit cards and wallet passes, membership and loyalty cards,
 trading and collectible cards (holographic foil), tickets, badges, profile
@@ -86,6 +87,8 @@ TiltConfig(
   followDuration: Duration(milliseconds: 90),
   resetDuration: Duration(milliseconds: 450),
   resetCurve: Curves.easeOutCubic,
+  releaseSpring: TiltConfig.bouncySpring, // instead of resetDuration/Curve
+  pivot: Alignment.center,   // the point it tilts and spins around
 )
 ```
 
@@ -168,6 +171,119 @@ Pass a constructor or static function rather than a closure created in
 To reset `colors` or `blendMode` to the defaults, use
 `config.copyWith(clearColors: true, clearBlendMode: true)`.
 
+### Materials
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/materials_grid.png" width="820" alt="Twelve cards: pearl, brushed metal, cracked ice, carbon fibre, glass, embossed foil, diamond, prismatic, aurora, chrome, matte metal and a layered shine.">
+</p>
+
+| Constructor | Look | `colors` |
+| --- | --- | --- |
+| `ShineConfig.pearlescent()` | Milky colours that shift slowly | up to 4 tints |
+| `ShineConfig.brushedMetal()` | Hairlines with a stretched highlight | highlight, metal, shade |
+| `ShineConfig.crackedIce()` | Irregular shards that flash one by one | up to 4 tints |
+| `ShineConfig.carbonFiber()` | Woven threads under lacquer; covers the content | lit, shaded |
+| `ShineConfig.glass()` | Bright edges and window reflections | reflection, tint |
+| `ShineConfig.embossedFoil()` | A raised ornament, lit like relief | glint, foil, shade |
+| `ShineConfig.diamond()` | Cut stones with a little fire | up to 4 tints |
+| `ShineConfig.prismatic()` | Hard-edged bars, each a full spectrum | up to 4 tints |
+| `ShineConfig.aurora()` | Waving curtains of light | up to 4 tints |
+| `ShineConfig.chrome()` | A mirror of sky, horizon and ground | from sky to ground |
+| `ShineConfig.matteMetallic()` | A wide, soft highlight with fine grain | highlight, metal, shade |
+
+Like the other shader effects they take `intensity`, `colors`, `useShader`
+and `alwaysVisible`, and fall back to a gradient.
+
+### Layers, and a shine for each face
+
+```dart
+TiltShineCard(
+  shine: ShineConfig.layered([           // from the bottom up
+    const ShineConfig.brushedMetal(),
+    const ShineConfig.diamond(intensity: 0.3),
+    ShineConfig.glare(alwaysVisible: true),
+  ]),
+  backShine: const ShineConfig.carbonFiber(),
+  back: const MyCardBack(),
+  child: const MyCustomCard(),
+)
+```
+
+### Your own textures
+
+`ShineConfig.textured` lights your own maps, for engraved logos and embossed
+lettering. Every map is optional, and any `ImageProvider` works.
+
+```dart
+ShineConfig.textured(
+  const MaterialMaps(
+    foil: AssetImage('assets/gold.png'),        // colour; covers the content
+    metallic: AssetImage('assets/mask.png'),    // white: foil, black: content
+    height: AssetImage('assets/relief.png'),    // white: raised
+    normal: AssetImage('assets/normal.png'),    // OpenGL style, green is up
+    roughness: AssetImage('assets/rough.png'),  // black: mirror, white: matte
+  ),
+)
+```
+
+Without a `foil`, only light and shade are added to the card's content.
+
+### Light
+
+```dart
+TiltShineCard(
+  light: const LightConfig(
+    position: Offset(-0.5, -0.6),  // from the top left; each axis -1..1
+    elevation: 0.6,                // lower light brings out relief
+    color: Color(0xFFFFE0B2),
+    intensity: 1.2,
+    followTilt: 1,                 // 0 = reflections stay put
+  ),
+  child: const MyCustomCard(),
+)
+```
+
+The shine, the shadow and the edge all use it. A custom `ShineEffect` gets it
+as `frame.lighting`, already included in `frame.light` and its colours.
+
+## Animations
+
+Let the card move by itself:
+
+```dart
+TiltShineCard(
+  animation: const TiltAnimation.orbit(
+    duration: Duration(seconds: 5),
+    pauseOnInteraction: true,
+  ),
+  child: const MyCustomCard(),
+)
+```
+
+| Animation | What it does | Runs |
+| --- | --- | --- |
+| `TiltAnimation.orbit()` | Tilts in a circle | in a loop |
+| `TiltAnimation.float()` | Floats up and down | in a loop |
+| `TiltAnimation.sway()` | Rocks from side to side | in a loop |
+| `TiltAnimation.breathe()` | Grows and shrinks slightly | in a loop |
+| `TiltAnimation.showcase()` | Turns round, resting on each face | in a loop |
+| `TiltAnimation.shineSweep()` | Moves only the light | in a loop |
+| `TiltAnimation.reveal()` | Brings the card in with a spin and sparkles | once |
+| `TiltAnimation.celebrate()` | A quick spin with sparkles | once |
+
+Looping animations pause while the card is touched, hovered or swiped, carry
+on from where the user leaves it, and stop while the card is frozen. None run
+while the system's reduce motion setting is on. Run one at any time with:
+
+```dart
+await controller.play(const TiltAnimation.celebrate());
+```
+
+For your own, extend `TiltAnimation` and return a `TiltPose` from `poseAt`.
+
+`pumpAndSettle` in widget tests waits until nothing moves, which a looping
+animation never does: use `pump` with a duration instead.
+
 ## Swipe to spin
 
 Swipe sideways to spin the card around like a real card in your hand. It
@@ -180,14 +296,16 @@ TiltShineCard(
     sensitivity: 0.5,   // degrees per pixel dragged
     momentum: 0.35,     // how far a fling carries it
     snapToFace: true,   // settle on front/back; false = stop at any angle
+    direction: SpinDirection.horizontal, // or vertical / both
   ),
   back: const MyCardBack(),
   child: const MyCustomCard(),
 )
 ```
 
-Without a `back`, the front is shown on both sides. Spinning claims only
-horizontal drags, so a card in a vertical `ListView` still scrolls. A
+Without a `back`, the front is shown on both sides. By default spinning
+claims only horizontal drags, so a card in a vertical `ListView` still
+scrolls; `SpinDirection.vertical` and `both` claim vertical ones too. A
 horizontal two-finger swipe on a trackpad spins the card too; a vertical one
 scrolls the list. The shine sweeps across the surface as the card turns.
 
@@ -203,6 +321,8 @@ controller.spinBy(360);   // one full turn
 controller.showFront();   // shortest way back to the front
 controller.spinTo(180);
 controller.spin;          // current angle in degrees
+controller.flip(vertical: true);  // over its top instead
+controller.spinXTo(180);          // around the horizontal axis
 controller.showsBack;     // which face is visible
 ```
 
@@ -229,11 +349,105 @@ TiltShineCard(
 
 The edge follows `borderRadius`, is lit from the top left so its sides
 shade naturally, and works with `back`, `spin`, `shadow` and PNG export.
+Round the rims off with a `bevel`, let them glint, or give the edge a
+texture:
+
+```dart
+const EdgeConfig(
+  thickness: 16,
+  bevel: 5,                     // cut from the border of the faces
+  highlight: 0.8,
+  texture: EdgeTexture.ridged,  // like a coin; or brushed
+)
+```
+
 Without `edge` the card stays flat, as before. `TiltCard` takes
 `thickness` and `edgeColor` directly:
 
 ```dart
 TiltCard(thickness: 6, child: MyCustomCard())
+```
+
+## Shapes
+
+A card can have any outline. It clips the content, and the shadow and the
+edge follow it.
+
+```dart
+TiltShineCard(shape: const CircleBorder(), child: ...)
+TiltShineCard(shape: const PolygonCardBorder.hexagon(cornerRadius: 12), ...)
+TiltShineCard(shape: const PathCardBorder(myOutline), ...)  // Path Function(Size)
+```
+
+Any Flutter `ShapeBorder` works, such as `StadiumBorder` or `StarBorder`.
+
+## Events and haptics
+
+```dart
+TiltShineCard(
+  onTiltStart: () {},
+  onTiltUpdate: (frame) {},  // at most once per frame
+  onTiltEnd: () {},
+  onSpinStart: () {},
+  onSpinEnd: () {},          // the finger lifts; momentum may follow
+  onFlip: (side) {},         // CardSide.front or back, as it passes the edge
+  onSettle: (side) {},       // it has come to rest
+  haptics: const CardHaptics(
+    onFlip: HapticType.selection,
+    onSettle: HapticType.light,
+  ),
+  child: const MyCustomCard(),
+)
+```
+
+## Decks, reveals and inspection
+
+**`CardDeck`** is a stack of cards to swipe, shuffle and fan out:
+
+```dart
+final deck = CardDeckController();
+
+SizedBox(
+  width: 360,   // wider than a card, so fanned cards can be tapped
+  height: 420,
+  child: CardDeck(
+    controller: deck,
+    cardSize: const Size(220, 310),
+    itemCount: cards.length,
+    itemBuilder: (context, i) => TiltShineCard(child: cards[i]),
+    onTopChanged: (index) {},
+  ),
+)
+
+deck.next();  deck.previous();  deck.shuffle();  deck.fan();  deck.collapse();
+```
+
+**`CardReveal`** shows a card face down and turns it over with sparkles when
+it is tapped:
+
+```dart
+CardReveal(
+  onRevealed: () {},
+  builder: (context, controller) => TiltShineCard(
+    controller: controller,
+    back: const MyCardBack(),
+    child: const MyPrize(),
+  ),
+)
+```
+
+**`showCardInspector`** opens a card over the whole screen, to turn freely
+and zoom. `CardInspector` is the same as a widget.
+
+```dart
+showCardInspector(
+  context,
+  builder: (context, controller) => SizedBox(
+    width: 300,
+    height: 420,
+    child: TiltShineCard(controller: controller, child: const MyCustomCard()),
+  ),
+);
 ```
 
 ## Accessibility and keyboard
@@ -270,6 +484,15 @@ TiltShineCard(
     TiltParallax(depth: 8, child: mountains),
     TiltParallax(depth: 22, child: title),
   ]),
+)
+```
+
+`TiltLenticular` shows a different picture at each angle, like a ribbed
+lenticular print:
+
+```dart
+TiltShineCard(
+  child: TiltLenticular(children: [dayArtwork, nightArtwork]),
 )
 ```
 
@@ -388,6 +611,13 @@ For long lists or grids:
 - `alwaysVisible: true` and large shadow blurs keep work going on every
   card. Use them on the few cards that need them.
 - Only give a card a `TiltShineController` if you need one.
+- Each layer of `ShineConfig.layered` costs one more compositing layer.
+- Set `quality: TiltQuality.adaptive` to let cards drop layers, and then
+  shaders, while the app misses its frame budget.
+
+To measure on your own devices, run the example with `flutter run --profile`
+and open **Showroom > Benchmark**. It moves 1, 10 or 50 cards at once and
+shows build and raster times.
 
 ## Companion packages
 
@@ -400,9 +630,10 @@ The core has no dependencies. Add only what you need:
 
 ## Example
 
-The [example](example/) app has a playground with rotation and intensity
-sliders, reset, freeze and PNG export, plus a gallery with glare, gold
-metallic, holographic, parallax and selective-shine cards.
+The [example](example/) app has a playground with every shine, material and
+animation, which writes the code for the card you set up; a showroom with a
+deck, a reveal, a lenticular card, the inspector and a coin; a benchmark; and
+a gallery of card designs.
 
 ```sh
 cd example
@@ -421,6 +652,10 @@ flutter run
 - ✅ More shader effects: cosmos, galaxy foil, etched
 - ✅ Custom effects (`ShineConfig.custom`)
 - ✅ Card thickness with a shaded edge (`EdgeConfig`)
+- ✅ Materials, texture maps, layered shines and a configurable light
+- ✅ Animations, vertical spinning, springs, events and haptics
+- ✅ Shapes and bevelled, textured edges
+- ✅ Card deck, reveal, inspector and lenticular pictures
 
 ## License
 

@@ -62,7 +62,23 @@ String _flutterRoot() {
 
 /// Loads every bundled fragment shader, so the first frame already uses it.
 Future<void> loadShaders() async {
-  for (final name in ['holographic', 'cosmos', 'galaxy', 'etched']) {
+  for (final name in [
+    'holographic',
+    'cosmos',
+    'galaxy',
+    'etched',
+    'pearlescent',
+    'brushed_metal',
+    'cracked_ice',
+    'carbon_fiber',
+    'glass',
+    'embossed_foil',
+    'diamond',
+    'prismatic',
+    'aurora',
+    'chrome',
+    'matte_metallic',
+  ]) {
     if (await ShaderPrograms.load(name) == null) {
       throw StateError('Shader $name did not load.');
     }

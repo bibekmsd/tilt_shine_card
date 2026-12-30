@@ -55,7 +55,7 @@ abstract final class ShaderPrograms {
 /// [ShineConfig.useShader] is false.
 ///
 /// All bundled shaders share one uniform layout: size, light, opacity,
-/// stripe width, four colours and the colour count.
+/// stripe width, four colours, the colour count and the light's colour.
 abstract class ShaderShineEffect extends ShineEffect {
   /// Creates an effect for the shader `shaders/[programName].frag`.
   ShaderShineEffect(this.programName);
@@ -97,9 +97,24 @@ abstract class ShaderShineEffect extends ShineEffect {
         ..setFloat(i++, color.b)
         ..setFloat(i++, color.a);
     }
-    shader.setFloat(i, colors.length.toDouble());
+    final lightColor = frame.lighting?.color ?? const Color(0xFFFFFFFF);
+    shader
+      ..setFloat(i++, colors.length.toDouble())
+      ..setFloat(i++, lightColor.r)
+      ..setFloat(i++, lightColor.g)
+      ..setFloat(i++, lightColor.b);
+    setMoreUniforms(shader, i, frame, config);
     return shader;
   }
+
+  /// Sets the uniforms and samplers a shader has besides the shared ones.
+  /// The next float uniform is at [index].
+  void setMoreUniforms(
+    ui.FragmentShader shader,
+    int index,
+    TiltFrame frame,
+    ShineConfig config,
+  ) {}
 
   /// The gradient used without the fragment shader.
   Shader fallback(

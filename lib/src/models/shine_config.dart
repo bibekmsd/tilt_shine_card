@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../effects/material_effects.dart';
 import '../effects/shine_effect.dart';
+import 'material_maps.dart';
 
 /// The kind of light effect painted over a card.
 enum ShineType {
@@ -34,8 +36,9 @@ enum ShineType {
   /// when available and falls back to a band of highlight lines elsewhere.
   etched,
 
-  /// Your own [ShineEffect], created by [ShineConfig.effect]. See
-  /// [ShineConfig.custom].
+  /// An effect created by [ShineConfig.effect]: your own (see
+  /// [ShineConfig.custom]) or one of the materials, such as
+  /// [ShineConfig.pearlescent]. Also the type of [ShineConfig.layered].
   custom,
 }
 
@@ -53,12 +56,18 @@ class ShineConfig {
     this.useShader = true,
     this.alwaysVisible = false,
     this.effect,
+    this.maps,
+    this.layers,
   }) : assert(intensity >= 0 && intensity <= 1),
        assert(size > 0),
        assert(stripeWidth > 0),
        assert(
-         (type == ShineType.custom) == (effect != null),
-         'Give an effect exactly when type is ShineType.custom.',
+         (type == ShineType.custom) == (effect != null || layers != null),
+         'Give an effect or layers exactly when type is ShineType.custom.',
+       ),
+       assert(
+         effect == null || layers == null,
+         'Give either an effect or layers, not both.',
        );
 
   /// A white glare that follows the pointer.
@@ -195,6 +204,216 @@ class ShineConfig {
          alwaysVisible: alwaysVisible,
        );
 
+  /// Pearl: milky colours that shift slowly with the angle.
+  const ShineConfig.pearlescent({
+    double intensity = 0.45,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: PearlescentEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Brushed metal: hairlines that stretch the highlight into a band.
+  /// The colours are the highlight, the metal and its shaded side.
+  const ShineConfig.brushedMetal({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: BrushedMetalEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Cracked ice: irregular shards of foil that flash one by one.
+  const ShineConfig.crackedIce({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: CrackedIceEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Carbon fibre: a woven material that covers the content by [intensity].
+  /// The colours are the lit and the shaded side of the threads.
+  const ShineConfig.carbonFiber({
+    double intensity = 0.85,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: CarbonFiberEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Glass: bright edges and window reflections over clear content. The
+  /// edges follow the card's rectangle.
+  const ShineConfig.glass({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: GlassEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Embossed foil: a raised ornament that is lit from the light's side.
+  /// The colours are the glint, the foil and its shaded side. For relief
+  /// from your own artwork, use [ShineConfig.textured].
+  const ShineConfig.embossedFoil({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: EmbossedFoilEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Diamond sparkle: cut stones that flash one by one, with a little fire.
+  const ShineConfig.diamond({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: DiamondEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Prismatic foil: hard-edged bars that each show a full spectrum.
+  const ShineConfig.prismatic({
+    double intensity = 0.5,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: PrismaticEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Aurora: curtains of light that wave as the card turns.
+  const ShineConfig.aurora({
+    double intensity = 0.7,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: AuroraEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Chrome: a mirror of sky, horizon and ground that roll with the tilt.
+  /// The colours run from the top of the sky to the bottom of the ground.
+  const ShineConfig.chrome({
+    double intensity = 0.6,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: ChromeEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Matte metal: a wide, soft highlight with fine grain. The colours are
+  /// the highlight, the metal and its shaded side.
+  const ShineConfig.matteMetallic({
+    double intensity = 0.55,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: MatteMetallicEffect.new,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// A surface made from your own textures: foil, normal, roughness,
+  /// metallic and height maps. See [MaterialMaps].
+  ///
+  /// The [colors] tint the reflections. Where fragment shaders are
+  /// unavailable, a gradient in the same colours is used and the maps are
+  /// not.
+  const ShineConfig.textured(
+    MaterialMaps maps, {
+    double intensity = 0.9,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: TexturedEffect.new,
+         maps: maps,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// Several shines on top of each other, from the bottom up, each with its
+  /// own settings and blend mode. [intensity] scales all of them.
+  ///
+  /// ```dart
+  /// ShineConfig.layered([
+  ///   const ShineConfig.brushedMetal(),
+  ///   const ShineConfig.diamond(intensity: 0.3),
+  ///   ShineConfig.glare(alwaysVisible: true),
+  /// ])
+  /// ```
+  ///
+  /// Each visible layer costs one more compositing layer, so two or three
+  /// are plenty.
+  const ShineConfig.layered(List<ShineConfig> layers, {double intensity = 1})
+    : this(type: ShineType.custom, layers: layers, intensity: intensity);
+
   /// Disables the light effect.
   static const ShineConfig none = ShineConfig(type: ShineType.none);
 
@@ -244,6 +463,91 @@ class ShineConfig {
     Color(0xFFFFE082),
   ];
 
+  /// Default colours of [ShineConfig.pearlescent].
+  static const List<Color> pearlescentColors = [
+    Color(0xFFFFF1F8),
+    Color(0xFFB3E5FC),
+    Color(0xFFE1BEE7),
+    Color(0xFFFFE0B2),
+  ];
+
+  /// Default colours of [ShineConfig.brushedMetal].
+  static const List<Color> brushedMetalColors = [
+    Color(0xFFFFFFFF),
+    Color(0xFFB0BEC5),
+    Color(0xFF455A64),
+  ];
+
+  /// Default colours of [ShineConfig.crackedIce].
+  static const List<Color> crackedIceColors = [
+    Color(0xFF80D8FF),
+    Color(0xFFB388FF),
+    Color(0xFF84FFFF),
+    Color(0xFFFF80AB),
+  ];
+
+  /// Default colours of [ShineConfig.carbonFiber].
+  static const List<Color> carbonFiberColors = [
+    Color(0xFF9EA7AD),
+    Color(0xFF14171A),
+  ];
+
+  /// Default colours of [ShineConfig.glass].
+  static const List<Color> glassColors = [Color(0xFFFFFFFF), Color(0xFFB3E5FC)];
+
+  /// Default colours of [ShineConfig.embossedFoil].
+  static const List<Color> embossedFoilColors = [
+    Color(0xFFFFF8E1),
+    Color(0xFFE0B04A),
+    Color(0xFF6B4A12),
+  ];
+
+  /// Default colours of [ShineConfig.diamond].
+  static const List<Color> diamondColors = [
+    Color(0xFF82B1FF),
+    Color(0xFFFF80AB),
+    Color(0xFFFFFF8D),
+    Color(0xFFA7FFEB),
+  ];
+
+  /// Default colours of [ShineConfig.prismatic].
+  static const List<Color> prismaticColors = [
+    Color(0xFFFF5252),
+    Color(0xFFFFEB3B),
+    Color(0xFF00E676),
+    Color(0xFF2979FF),
+  ];
+
+  /// Default colours of [ShineConfig.aurora].
+  static const List<Color> auroraColors = [
+    Color(0xFF00E676),
+    Color(0xFF1DE9B6),
+    Color(0xFF2979FF),
+    Color(0xFFD500F9),
+  ];
+
+  /// Default colours of [ShineConfig.chrome].
+  static const List<Color> chromeColors = [
+    Color(0xFFFFFFFF),
+    Color(0xFF90CAF9),
+    Color(0xFF1B2433),
+    Color(0xFFCFD8DC),
+  ];
+
+  /// Default colours of [ShineConfig.matteMetallic].
+  static const List<Color> matteMetallicColors = [
+    Color(0xFFFFFFFF),
+    Color(0xFFB0BEC5),
+    Color(0xFF607D8B),
+  ];
+
+  /// Default colours of [ShineConfig.textured].
+  static const List<Color> texturedColors = [
+    Color(0xFFFFFFFF),
+    Color(0xFFFFF3E0),
+    Color(0xFFE3F2FD),
+  ];
+
   /// The effect to paint.
   final ShineType type;
 
@@ -267,17 +571,25 @@ class ShineConfig {
   final double stripeWidth;
 
   /// Whether the shader effects ([ShineType.holographic], [ShineType.cosmos],
-  /// [ShineType.galaxy] and [ShineType.etched]) may use their bundled
-  /// fragment shaders. When `false`, they use their gradient fallbacks.
+  /// [ShineType.galaxy], [ShineType.etched] and the materials) may use their
+  /// bundled fragment shaders. When `false`, they use their gradient fallbacks.
   final bool useShader;
 
   /// When `false`, the effect fades in only while the card is tilted or
   /// touched. When `true`, it is always visible and only moves with the tilt.
   final bool alwaysVisible;
 
-  /// Creates the effect for [ShineType.custom]; `null` for every other type.
-  /// See [ShineConfig.custom].
+  /// Creates the effect for [ShineType.custom]; `null` for every other type
+  /// and for [ShineConfig.layered]. See [ShineConfig.custom].
   final ShineEffect Function()? effect;
+
+  /// The textures of [ShineConfig.textured].
+  final MaterialMaps? maps;
+
+  /// The shines of [ShineConfig.layered], from the bottom up. When set, this
+  /// config's own colours, blend mode and other fields besides [intensity]
+  /// are not used.
+  final List<ShineConfig>? layers;
 
   /// The colours to paint with, falling back to the defaults of [type].
   List<Color> get effectiveColors {
@@ -286,8 +598,9 @@ class ShineConfig {
     switch (type) {
       case ShineType.none:
       case ShineType.glare:
-      case ShineType.custom:
         return const [Color(0xFFFFFFFF)];
+      case ShineType.custom:
+        return materialDefaults(effect)?.colors ?? const [Color(0xFFFFFFFF)];
       case ShineType.metallic:
         return silverColors;
       case ShineType.holographic:
@@ -307,8 +620,9 @@ class ShineConfig {
     switch (type) {
       case ShineType.none:
       case ShineType.glare:
-      case ShineType.custom:
         return BlendMode.srcATop;
+      case ShineType.custom:
+        return materialDefaults(effect)?.blendMode ?? BlendMode.srcATop;
       case ShineType.metallic:
       case ShineType.cosmos:
       case ShineType.galaxy:
@@ -324,8 +638,9 @@ class ShineConfig {
   /// [clearColors] and [clearBlendMode] reset those fields to `null`, so the
   /// defaults of [type] apply again; they win over [colors] and [blendMode].
   ///
-  /// Giving an [effect] without a [type] makes the copy [ShineType.custom].
-  /// Changing [type] to anything else drops the effect.
+  /// Giving an [effect] or [layers] without a [type] makes the copy
+  /// [ShineType.custom], and each replaces the other. Changing [type] to
+  /// anything else drops both, and the [maps].
   ShineConfig copyWith({
     ShineType? type,
     double? intensity,
@@ -338,8 +653,16 @@ class ShineConfig {
     bool? useShader,
     bool? alwaysVisible,
     ShineEffect Function()? effect,
+    MaterialMaps? maps,
+    List<ShineConfig>? layers,
   }) {
-    final newType = type ?? (effect != null ? ShineType.custom : this.type);
+    final newType =
+        type ??
+        (effect != null || layers != null ? ShineType.custom : this.type);
+    final custom = newType == ShineType.custom;
+    final newLayers = !custom || effect != null
+        ? null
+        : (layers ?? this.layers);
     return ShineConfig(
       type: newType,
       intensity: intensity ?? this.intensity,
@@ -349,7 +672,9 @@ class ShineConfig {
       stripeWidth: stripeWidth ?? this.stripeWidth,
       useShader: useShader ?? this.useShader,
       alwaysVisible: alwaysVisible ?? this.alwaysVisible,
-      effect: newType == ShineType.custom ? (effect ?? this.effect) : null,
+      effect: custom && newLayers == null ? (effect ?? this.effect) : null,
+      maps: custom && newLayers == null ? (maps ?? this.maps) : null,
+      layers: newLayers,
     );
   }
 
@@ -364,7 +689,9 @@ class ShineConfig {
       other.stripeWidth == stripeWidth &&
       other.useShader == useShader &&
       other.alwaysVisible == alwaysVisible &&
-      other.effect == effect;
+      other.effect == effect &&
+      other.maps == maps &&
+      listEquals(other.layers, layers);
 
   @override
   int get hashCode => Object.hash(
@@ -377,5 +704,7 @@ class ShineConfig {
     useShader,
     alwaysVisible,
     effect,
+    maps,
+    layers == null ? null : Object.hashAll(layers!),
   );
 }

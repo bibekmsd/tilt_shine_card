@@ -74,14 +74,18 @@ abstract class ShineEffect {
   /// [ShineConfig.intensity] is applied.
   static double visibility(TiltFrame frame, ShineConfig config) {
     if (config.alwaysVisible) return 1;
-    final strength = TiltMath.strength(frame.light);
+    final strength = TiltMath.strength(frame.turn);
     final v = frame.presence > strength ? frame.presence : strength;
     return v.clamp(0.0, 1.0);
   }
 
-  /// The effective opacity for [frame]: intensity multiplied by visibility.
+  /// The effective opacity for [frame]: the intensities of the shine and of
+  /// the light multiplied by the visibility.
   static double opacity(TiltFrame frame, ShineConfig config) =>
-      (config.intensity * visibility(frame, config)).clamp(0.0, 1.0);
+      (config.intensity *
+              (frame.lighting?.intensity ?? 1) *
+              visibility(frame, config))
+          .clamp(0.0, 1.0);
 
   /// Creates the shader for one frame. [bounds] starts at the origin.
   /// [opacity] already combines the intensity and visibility.

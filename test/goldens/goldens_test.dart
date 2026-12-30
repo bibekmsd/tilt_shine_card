@@ -242,6 +242,113 @@ void main() {
     }
   });
 
+  group('material', () {
+    const materials = {
+      'pearlescent': ShineConfig.pearlescent(),
+      'brushed_metal': ShineConfig.brushedMetal(),
+      'cracked_ice': ShineConfig.crackedIce(),
+      'carbon_fiber': ShineConfig.carbonFiber(),
+      'glass': ShineConfig.glass(),
+      'embossed_foil': ShineConfig.embossedFoil(),
+      'diamond': ShineConfig.diamond(),
+      'prismatic': ShineConfig.prismatic(),
+      'aurora': ShineConfig.aurora(),
+      'chrome': ShineConfig.chrome(),
+      'matte_metallic': ShineConfig.matteMetallic(),
+    };
+    for (final MapEntry(key: name, value: config) in materials.entries) {
+      _golden(name, (tester) async {
+        final program = await tester.runAsync(() => ShaderPrograms.load(name));
+        expect(program, isNotNull);
+        await _pumpScene(
+          tester,
+          (c) =>
+              TiltShineCard(controller: c, shine: config, child: const _Face()),
+        );
+        await _expectScene('material_$name');
+      });
+    }
+  });
+
+  group('shape and bevel', () {
+    const gold = Color(0xFFE0B040);
+    final cards = <String, (EdgeConfig, ShapeBorder?, LightConfig?)>{
+      'bevel': (
+        const EdgeConfig(thickness: 16, color: gold, bevel: 6, highlight: 1),
+        null,
+        null,
+      ),
+      'brushed': (
+        const EdgeConfig(
+          thickness: 16,
+          color: gold,
+          texture: EdgeTexture.brushed,
+        ),
+        null,
+        null,
+      ),
+      'coin': (
+        const EdgeConfig(
+          thickness: 16,
+          color: gold,
+          bevel: 3,
+          texture: EdgeTexture.ridged,
+        ),
+        const CircleBorder(),
+        null,
+      ),
+      'hexagon': (
+        const EdgeConfig(thickness: 16, bevel: 4, highlight: 1),
+        const PolygonCardBorder.hexagon(cornerRadius: 12),
+        const LightConfig(position: Offset(0.7, 0.7), color: Color(0xFFFFB74D)),
+      ),
+      'star': (
+        const EdgeConfig(thickness: 16, color: gold),
+        const StarBorder(points: 5, innerRadiusRatio: 0.5),
+        null,
+      ),
+    };
+    for (final MapEntry(key: name, value: (edge, shape, light))
+        in cards.entries) {
+      _golden(name, (tester) async {
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c,
+            shine: ShineConfig.none,
+            tilt: const TiltConfig(maxAngle: 32),
+            edge: edge,
+            shape: shape,
+            light: light,
+            shadow: const ShadowConfig(color: Color(0xCC000000)),
+            child: const _Face(),
+          ),
+          tilt: const Offset(-0.8, 0.5),
+        );
+        await _expectScene('shape_$name');
+      });
+    }
+  });
+
+  group('spun over the top', () {
+    for (final (name, degrees) in const [('60', 60.0), ('180', 180.0)]) {
+      _golden(name, (tester) async {
+        await _pumpScene(
+          tester,
+          (c) => TiltShineCard(
+            controller: c..spinXTo(degrees, animate: false),
+            shine: ShineConfig.none,
+            edge: const EdgeConfig(thickness: 10),
+            back: const _Face(back: true),
+            child: const _Face(),
+          ),
+          tilt: Offset.zero,
+        );
+        await _expectScene('spin_x_$name');
+      });
+    }
+  });
+
   _golden('TiltParallax layers', (tester) async {
     await _pumpScene(
       tester,
