@@ -1,4 +1,4 @@
-## 1.2.0 - Unreleased
+## 1.2.0 - 2026-12-30
 
 Everything here is optional. Without the new parameters, cards look and
 behave as in 1.1.2.
