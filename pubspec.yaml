@@ -51,3 +51,4 @@ flutter:
     - shaders/chrome.frag
     - shaders/matte_metallic.frag
     - shaders/textured.frag
+    - shaders/refraction.frag

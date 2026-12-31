@@ -29,12 +29,14 @@ export 'src/effects/material_effects.dart'
 export 'src/effects/parallax_effect.dart' show TiltParallax;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
+export 'src/models/bend_config.dart' show BendConfig;
 export 'src/models/card_events.dart' show CardHaptics, CardSide, HapticType;
 export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
 export 'src/models/card_snapshot.dart' show CardSnapshot;
 export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
 export 'src/models/light_config.dart' show LightConfig;
 export 'src/models/material_maps.dart' show MaterialMaps;
+export 'src/models/refraction_config.dart' show RefractionConfig;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;
 export 'src/models/spin_config.dart' show SpinConfig, SpinDirection;

@@ -10,9 +10,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../controllers/tilt_controller.dart';
+import '../models/bend_config.dart';
 import '../models/card_events.dart';
 import '../models/edge_config.dart';
 import '../models/light_config.dart';
+import '../models/refraction_config.dart';
 import '../models/shadow_config.dart';
 import '../models/shine_config.dart';
 import '../models/spin_config.dart';
@@ -25,6 +27,8 @@ import '../utils/tilt_math.dart';
 import 'card_edge.dart';
 import 'shine_layer.dart';
 import 'sparkles.dart';
+import 'tilt_bend.dart';
+import 'tilt_refraction.dart';
 import 'tilt_scope.dart';
 
 /// Turns any widget into an interactive 3D card that tilts toward the
@@ -87,6 +91,8 @@ class TiltShineCard extends StatefulWidget {
     this.shine = const ShineConfig(),
     this.shadow,
     this.edge,
+    this.bend,
+    this.refraction,
     this.borderRadius = const BorderRadius.all(Radius.circular(20)),
     this.clipBehavior = Clip.antiAlias,
     this.spin,
@@ -134,6 +140,17 @@ class TiltShineCard extends StatefulWidget {
   /// The edge follows [borderRadius]. The faces sit half the thickness in
   /// front of and behind the card's plane.
   final EdgeConfig? edge;
+
+  /// Lets the card curl like paper or a playing card, by a fixed amount, as
+  /// it tilts, or from an animation of your own. `null` keeps it rigid, and
+  /// so does an [edge].
+  final BendConfig? bend;
+
+  /// Makes the card a plate of glass that bends what is behind it, under a
+  /// [child] with a transparent or translucent background. The [shine] and
+  /// everything else is drawn on the glass as usual. `null` leaves the
+  /// background alone.
+  final RefractionConfig? refraction;
 
   /// Corner radius used to clip the child, the shine and the shadow, and the
   /// shape of the [edge].
@@ -417,10 +434,12 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (mounted) setState(() {});
   }
 
+  TiltQuality get _quality => widget.quality == TiltQuality.adaptive
+      ? AdaptiveQuality.instance.value
+      : widget.quality;
+
   void _syncShine() {
-    final quality = widget.quality == TiltQuality.adaptive
-        ? AdaptiveQuality.instance.value
-        : widget.quality;
+    final quality = _quality;
     _shine.update(widget.shine, quality: quality);
     _backShine.update(widget.backShine ?? ShineConfig.none, quality: quality);
   }
@@ -1172,6 +1191,8 @@ class _TiltShineCardState extends State<TiltShineCard>
     pad *= 1 + math.max(pivot.x.abs(), pivot.y.abs());
     final edge = widget.edge;
     if (edge != null) pad += edge.thickness * scale;
+    // Sides curled toward the viewer look larger.
+    if (widget.bend != null) pad += size.longestSide * 0.1;
     final shadow = widget.shadow;
     if (shadow != null) {
       pad = math.max(
@@ -1356,11 +1377,26 @@ class _TiltShineCardState extends State<TiltShineCard>
         upsideDown: _upsideDown(frame),
       ),
     );
+    final refraction = widget.refraction;
+    if (refraction != null) {
+      card = CustomPaint(
+        painter: GlassPainter(
+          config: refraction,
+          frame: frame,
+          outline: _glassOutline,
+        ),
+        child: card,
+      );
+    }
 
     // Always in the tree, so the faces keep their state when the shine
     // fades in or out; it adds no layer while nothing shows.
     final shine = showsBack && widget.backShine != null ? _backShine : _shine;
-    card = ShineMask(passes: shine.passes(frame), child: card);
+    final passes = shine.passes(frame);
+    card = ShineMask(
+      passes: refraction == null ? passes : GlassPainter.shineOnGlass(passes),
+      child: card,
+    );
 
     final edge = widget.edge;
     final thick = edge != null && edge.thickness > 0;
@@ -1398,16 +1434,26 @@ class _TiltShineCardState extends State<TiltShineCard>
       spinXRadians: frame.spinX * math.pi / 180,
     );
 
+    final bend = widget.bend;
     if (thick) {
       card = _buildThickCard(card, frame, transform, edge);
+    } else if (bend != null && refraction == null) {
+      card = BendSurface(
+        bend: bend,
+        frame: frame,
+        transform: transform,
+        alignment: config.pivot,
+        shadow: widget.shadow == null ? null : _shadowDecoration(frame),
+        child: card,
+      );
     } else {
       if (widget.shadow != null) {
-        card = DecoratedBox(decoration: _shadowDecoration(frame), child: card);
+        card = _buildShadow(frame, card);
       }
-      card = Transform(
-        alignment: config.pivot,
-        transform: transform,
-        child: card,
+      card = _onGlass(
+        frame,
+        transform,
+        Transform(alignment: config.pivot, transform: transform, child: card),
       );
     }
     if (widget.animation == null && _animation == null) return card;
@@ -1420,6 +1466,46 @@ class _TiltShineCardState extends State<TiltShineCard>
         child: Opacity(opacity: pose.opacity, child: card),
       ),
     );
+  }
+
+  GlassOutline get _glassOutline => GlassOutline(
+    shape: widget.shape,
+    borderRadius: widget.borderRadius,
+    textDirection: Directionality.maybeOf(context),
+  );
+
+  /// Puts [card], placed by [transform], on glass if the card has a
+  /// [TiltShineCard.refraction].
+  Widget _onGlass(TiltFrame frame, Matrix4 transform, Widget card) {
+    final refraction = widget.refraction;
+    if (refraction == null || !_faceVisible(frame)) return card;
+    return RefractionSurface(
+      config: _quality == TiltQuality.low
+          ? refraction.copyWith(useShader: false)
+          : refraction,
+      frame: frame,
+      outline: _glassOutline,
+      clipper: _FaceClipper(
+        shape: widget.shape,
+        borderRadius: widget.borderRadius,
+        textDirection: Directionality.maybeOf(context),
+        inset: widget.edge?.effectiveBevel ?? 0,
+      ),
+      transform: transform,
+      alignment: widget.tilt.pivot,
+      child: card,
+    );
+  }
+
+  Widget _buildShadow(TiltFrame frame, [Widget? child]) {
+    final decoration = _shadowDecoration(frame);
+    return widget.refraction == null
+        ? DecoratedBox(decoration: decoration, child: child)
+        : GlassShadow(
+            decoration: decoration,
+            outline: _glassOutline,
+            child: child,
+          );
   }
 
   Decoration _shadowDecoration(TiltFrame frame) {
@@ -1461,7 +1547,7 @@ class _TiltShineCardState extends State<TiltShineCard>
             child: Transform(
               alignment: pivot,
               transform: at(-faceZ),
-              child: DecoratedBox(decoration: _shadowDecoration(frame)),
+              child: _buildShadow(frame),
             ),
           ),
         Positioned.fill(
@@ -1479,7 +1565,11 @@ class _TiltShineCardState extends State<TiltShineCard>
             ),
           ),
         ),
-        Transform(alignment: pivot, transform: at(faceZ), child: face),
+        _onGlass(
+          frame,
+          at(faceZ),
+          Transform(alignment: pivot, transform: at(faceZ), child: face),
+        ),
       ],
     );
   }

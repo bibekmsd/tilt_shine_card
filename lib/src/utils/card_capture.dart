@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../widgets/tilt_bend.dart';
+
 /// A [RepaintBoundary] that can capture content painted outside its bounds,
 /// such as the corners of a card in perspective and its shadow.
 class CaptureBoundary extends SingleChildRenderObjectWidget {
@@ -62,9 +64,13 @@ class RenderCaptureBoundary extends RenderRepaintBoundary {
         'The card could not be painted, so it was not captured.',
       );
     }
-    return layer.toImage(
-      padding.inflateRect(Offset.zero & size),
-      pixelRatio: pixelRatio,
+    return BendLayer.sharpen(
+      layer,
+      pixelRatio,
+      () => layer.toImage(
+        padding.inflateRect(Offset.zero & size),
+        pixelRatio: pixelRatio,
+      ),
     );
   }
 }
