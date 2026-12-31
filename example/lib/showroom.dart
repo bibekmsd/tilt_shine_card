@@ -5,6 +5,7 @@ import 'package:tilt_shine_card/tilt_shine_card.dart';
 
 import 'benchmark.dart';
 import 'cards.dart';
+import 'features.dart';
 
 /// The widgets built on top of the card: deck, reveal, inspector and
 /// lenticular picture.
@@ -49,12 +50,28 @@ class _ShowroomState extends State<Showroom> {
   );
 
   @override
-  Widget build(BuildContext context) => Wrap(
+  Widget build(BuildContext context) => Column(
+    children: [
+      FilledButton.icon(
+        onPressed: () => unawaited(
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const FeaturesPage())),
+        ),
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('Light, motion and sharing'),
+      ),
+      const SizedBox(height: 24),
+      _exhibits(context),
+    ],
+  );
+
+  Widget _exhibits(BuildContext context) => Wrap(
     spacing: 32,
     runSpacing: 40,
     alignment: WrapAlignment.center,
     children: [
-      _Exhibit(
+      Exhibit(
         name: 'Deck',
         description: 'Swipe, shuffle, fan out and pick',
         width: 340,
@@ -67,15 +84,15 @@ class _ShowroomState extends State<Showroom> {
           cardSize: const Size(180, 252),
           fanAngle: 36,
           fanScale: 0.62,
-          itemCount: _deckCards.length,
+          itemCount: showroomCards.length,
           itemBuilder: (context, index) => TiltShineCard(
-            shine: _deckCards[index].$2,
+            shine: showroomCards[index].$2,
             shadow: const ShadowConfig(blurRadius: 12),
-            child: _deckCards[index].$1,
+            child: showroomCards[index].$1,
           ),
         ),
       ),
-      _Exhibit(
+      Exhibit(
         name: 'Reveal',
         description: 'Tap the card',
         actions: [('Hide again', _reveal.hide)],
@@ -94,7 +111,7 @@ class _ShowroomState extends State<Showroom> {
           ),
         ),
       ),
-      _Exhibit(
+      Exhibit(
         name: 'Lenticular',
         description: 'Tilt it to change the picture',
         actions: [('Inspect another card', _inspect)],
@@ -109,7 +126,7 @@ class _ShowroomState extends State<Showroom> {
           ),
         ),
       ),
-      _Exhibit(
+      Exhibit(
         name: 'Coin',
         description: 'Any shape, with a ridged edge',
         actions: [
@@ -146,7 +163,8 @@ class _ShowroomState extends State<Showroom> {
   );
 }
 
-const _deckCards = <(Widget, ShineConfig)>[
+/// Cards with a shine that suits each.
+const showroomCards = <(Widget, ShineConfig)>[
   (CollectibleCard(), ShineConfig.holographic()),
   (MembershipCard(), ShineConfig.gold()),
   (ParallaxCard(), ShineConfig.glass()),
@@ -154,8 +172,10 @@ const _deckCards = <(Widget, ShineConfig)>[
   (MembershipCard(), ShineConfig.carbonFiber(intensity: 0.5)),
 ];
 
-class _Exhibit extends StatelessWidget {
-  const _Exhibit({
+/// A widget on show, with its name and buttons.
+class Exhibit extends StatelessWidget {
+  const Exhibit({
+    super.key,
     required this.name,
     required this.description,
     required this.actions,

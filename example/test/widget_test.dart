@@ -4,6 +4,7 @@ import 'package:tilt_shine_card/tilt_shine_card.dart';
 import 'package:tilt_shine_card_example/cards.dart';
 import 'package:tilt_shine_card_example/benchmark.dart';
 import 'package:tilt_shine_card_example/designs.dart';
+import 'package:tilt_shine_card_example/features.dart';
 import 'package:tilt_shine_card_example/main.dart';
 import 'package:tilt_shine_card_example/options.dart';
 
@@ -154,7 +155,10 @@ void main() {
       expect(tester.widget<ChoiceChip>(chip(option.label)).selected, isTrue);
       expect(tester.takeException(), isNull, reason: option.label);
     }
-    expect(find.textContaining('ShineConfig.matteMetallic('), findsOneWidget);
+    expect(
+      find.textContaining('ShineConfig.securityHologram('),
+      findsOneWidget,
+    );
     for (final option in animationOptions) {
       await tester.tap(chip(option.label));
       await tester.pump(const Duration(milliseconds: 500));
@@ -165,6 +169,32 @@ void main() {
       expect(tester.takeException(), isNull, reason: option.label);
     }
     expect(find.textContaining('TiltAnimation.shineSweep()'), findsOneWidget);
+  });
+
+  testWidgets('the features page opens and works', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExampleApp());
+    await tester.tap(find.text('Light, motion and sharing'));
+    // Not pumpAndSettle: one card never stops moving.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(FeaturesPage), findsOneWidget);
+    for (final button in ['Next', 'Previous', 'Again', 'Studio', 'Copy link']) {
+      final target = find.descendant(
+        of: find.byType(FeaturesPage),
+        matching: find.text(button),
+      );
+      await tester.ensureVisible(target);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(target);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull, reason: button);
+    }
+    // Close the page, so that no timer or animation is left.
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the benchmark runs with every number of cards', (tester) async {

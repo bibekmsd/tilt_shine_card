@@ -142,6 +142,29 @@ shaders are unavailable. Fragment shaders work with Impeller (iOS, Android),
 Skia (desktop) and the CanvasKit and Skwasm web renderers. Everything is
 bundled: the package works offline and makes no network requests.
 
+### Preloading
+
+Cards load their shaders on first use and show gradients for the frame or two
+that this takes. To have them from the first frame, load them before
+`runApp`:
+
+```dart
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await TiltShineShaders.preload(
+    const [ShineConfig.holographic(), ShineConfig.chrome()],
+    light: const LightConfig.studio(), // only if your cards have extra lights
+  );
+  runApp(const MyApp());
+}
+```
+
+`preload` looks inside `ShineConfig.layered` and accepts shines that need no
+shader. `TiltShineShaders.preloadAll()` loads all of them. Both complete with
+`false`, and never throw, where shaders are not available. Pass a `context`
+to load the images of `ShineConfig.textured`, `environment` and
+`securityHologram` as well.
+
 ### Your own effect
 
 Extend `ShineEffect` and pass its constructor to `ShineConfig.custom`. Each
@@ -196,6 +219,8 @@ To reset `colors` or `blendMode` to the defaults, use
 | `ShineConfig.aurora()` | Waving curtains of light | up to 4 tints |
 | `ShineConfig.chrome()` | A mirror of sky, horizon and ground | from sky to ground |
 | `ShineConfig.matteMetallic()` | A wide, soft highlight with fine grain | highlight, metal, shade |
+| `ShineConfig.environment()` | [Reflections](#reflections) of a studio, a sunset or your image | the surroundings |
+| `ShineConfig.securityHologram()` | [Guilloche lines and a seal](#security-hologram) with hidden artwork | up to 4 tints |
 
 Like the other shader effects they take `intensity`, `colors`, `useShader`
 and `alwaysVisible`, and fall back to a gradient.
@@ -234,6 +259,46 @@ ShineConfig.textured(
 
 Without a `foil`, only light and shade are added to the card's content.
 
+### Reflections
+
+```dart
+TiltShineCard(
+  shine: const ShineConfig.environment(
+    map: EnvironmentMap.sunset(roughness: 0.2),
+  ),
+  child: MyCustomCard(),
+)
+```
+
+The card becomes a mirror that is really turned: the surroundings slide past
+at twice the angle of the card and bend toward its border.
+`EnvironmentMap.studio()` and `EnvironmentMap.sunset()` need no image. For your
+own, use `EnvironmentMap.panorama(AssetImage('assets/city_360.jpg'))` for a
+360° picture (2:1), or `EnvironmentMap.picture(...)` for any other.
+`roughness` blurs the reflection, `fresnel` makes it stronger at the border and
+at flat angles, `distortion` makes the surface less even, `zoom` magnifies.
+
+### Security hologram
+
+```dart
+TiltShineCard(
+  shine: const ShineConfig.securityHologram(
+    hologram: SecurityHologram(
+      sealAlignment: Alignment(0.8, 0.8),
+      sealSize: 0.45,
+      artwork: AssetImage('assets/crest_mask.png'),
+      revealAt: Offset(0.7, 0), // tilted to the right
+    ),
+  ),
+  child: MyCustomCard(),
+)
+```
+
+Fine guilloche lines cover the card. The seal hides artwork that shows only
+around `revealAt`: white pixels show, black and transparent ones do not.
+Without `artwork` it hides a shield with a check mark. This is decoration, not
+a security feature.
+
 ### Light
 
 ```dart
@@ -251,6 +316,33 @@ TiltShineCard(
 
 The shine, the shadow and the edge all use it. A custom `ShineEffect` gets it
 as `frame.lighting`, already included in `frame.light` and its colours.
+
+### Several lights
+
+`LightConfig` is the key light. Add fill and rim lights with `extra`:
+
+```dart
+TiltShineCard(
+  light: const LightConfig(
+    position: Offset(-0.5, -0.6),
+    extra: [
+      CardLight(position: Offset(0.8, 0.6), color: Color(0xFF80B4FF)),
+      CardLight.rim(position: Offset(0.7, -0.7), color: Color(0xFFFF80AB)),
+    ],
+  ),
+  child: MyCustomCard(),
+)
+```
+
+`LightConfig.studio()` is a ready-made set of three.
+
+| Light | Lights |
+| --- | --- |
+| Key (`LightConfig`) | the shine, the shadow, the edge, `TiltEmboss` |
+| `CardLight` | a pool of its colour on the face, the edge, `TiltEmboss` |
+| `CardLight.rim` | the border of the face on its side, the edge, `TiltEmboss` |
+
+All plain `CardLight`s together cost one compositing layer, rim lights none.
 
 ## Animations
 
@@ -276,6 +368,9 @@ TiltShineCard(
 | `TiltAnimation.shineSweep()` | Moves only the light | in a loop |
 | `TiltAnimation.reveal()` | Brings the card in with a spin and sparkles | once |
 | `TiltAnimation.celebrate()` | A quick spin with sparkles | once |
+| `TiltAnimation.sequence([...])` | One after the other | in a loop if the last one does |
+| `TiltAnimation.parallel([...])` | All at the same time | in a loop if one does |
+| `TiltAnimation.pause(duration)` | Rests, as a gap in a sequence | once |
 
 Looping animations pause while the card is touched, hovered or swiped, carry
 on from where the user leaves it, and stop while the card is frozen. None run
@@ -284,6 +379,28 @@ while the system's reduce motion setting is on. Run one at any time with:
 ```dart
 await controller.play(const TiltAnimation.celebrate());
 ```
+
+Put animations together with `TiltAnimation.sequence` and `TiltAnimation.parallel`:
+
+```dart
+TiltShineCard(
+  animation: const TiltAnimation.sequence([
+    TiltAnimation.reveal(),
+    TiltAnimation.parallel([
+      TiltAnimation.float(),
+      TiltAnimation.shineSweep(),
+    ]),
+  ]),
+  child: MyCustomCard(),
+)
+```
+
+The reveal runs once, and the last step then loops for ever. After the user has touched the card, the loop resumes and the reveal does not come back.
+
+- In a sequence, only the last child goes on looping; looping children before it run once each. `repeat: true` starts the whole sequence over instead.
+- In parallel, each child keeps its own duration. Angles, offsets and light movements add up, scales and opacities multiply, and the strongest glow wins (`TiltPose.combine`).
+- `TiltAnimation.pause(duration)` is a gap, and each child's `delay` counts from its turn.
+- `controller.play` ends an endless composition when each looping child has run once.
 
 For your own, extend `TiltAnimation` and return a `TiltPose` from `poseAt`.
 
@@ -406,6 +523,25 @@ TiltShineCard(
 )
 ```
 
+## Linked cards
+
+`TiltShineGroup` makes the cards below it move together, in any layout:
+
+```dart
+TiltShineGroup(
+  child: Row(
+    children: [
+      Expanded(child: TiltShineCard(child: GoldCard())),
+      Expanded(child: TiltShineCard(child: SilverCard())),
+    ],
+  ),
+)
+```
+
+Tilt or spin one card by touch, the mouse, a swipe or its controller, and the others follow, with its momentum and settling. The last card moved leads. Each card keeps its own `maxAngle` and `axis`, and a frozen card stays where it is. A card added later takes the angle the others have.
+
+Set `syncTilt` or `syncSpin` to false to link only the other one, and wrap a card in `TiltShineGroup.exclude` to leave it out. A card's `animation` is its own and is not mirrored; it pauses while another card of the group is touched.
+
 ## Decks, reveals and inspection
 
 **`CardDeck`** is a stack of cards to swipe, shuffle and fan out:
@@ -427,6 +563,31 @@ SizedBox(
 
 deck.next();  deck.previous();  deck.shuffle();  deck.fan();  deck.collapse();
 ```
+
+**`CardCarousel`** turns cards on a ring in 3D:
+
+```dart
+final carousel = CardCarouselController();
+
+SizedBox(
+  height: 360,
+  child: CardCarousel(
+    controller: carousel,
+    cardSize: const Size(200, 280),
+    loop: true,
+    itemCount: cards.length,
+    itemBuilder: (context, index) => TiltShineCard(child: cards[index]),
+    onChanged: (index) => print('Card $index is in front'),
+  ),
+)
+
+carousel.next();
+await carousel.animateTo(3);
+```
+
+Swipe it, use a trackpad or the arrow keys, or tap a card at the side. `layout: CarouselLayout.coverflow` stands the side cards in rows behind the front one. Only the cards that show are built, so long lists are fine. The controller notifies its listeners as the carousel turns; `position` is `1.5` halfway between the second and the third card.
+
+The front card tilts under the finger as usual. Sideways drags turn the carousel, so do not give its cards a `spin` that is swiped sideways: such a card would keep the drags that start on it. Use `SpinConfig(direction: SpinDirection.vertical)`, or flip it from a button.
 
 **`CardReveal`** shows a card face down and turns it over with sparkles when
 it is tapped:
@@ -551,6 +712,25 @@ frame.tilt;     // Offset, each axis -1..1
 frame.angleX;   // degrees
 frame.presence; // 0..1, how active the card is
 ```
+
+## Embossing
+
+```dart
+TiltShineCard(
+  child: Center(
+    child: TiltEmboss(
+      depth: 2.5,
+      child: Text('GOLD MEMBER', style: titleStyle),
+    ),
+  ),
+)
+```
+
+`TiltEmboss` raises text, icons, logos and transparent images out of the card
+without a height map. `sunken: true` presses them in. The borders facing the
+light are bright, the others dark, and they change as the card tilts. The
+child stays live. Relief looks best on a child in the colour of the card, or
+a little darker for `sunken`.
 
 ## Controller
 

@@ -26,6 +26,12 @@ const shineOptions = <Option<ShineConfig>>[
   (label: 'Aurora', value: ShineConfig.aurora(), code: 'aurora'),
   (label: 'Chrome', value: ShineConfig.chrome(), code: 'chrome'),
   (label: 'Matte', value: ShineConfig.matteMetallic(), code: 'matteMetallic'),
+  (label: 'Studio', value: ShineConfig.environment(), code: 'environment'),
+  (
+    label: 'Hologram',
+    value: ShineConfig.securityHologram(),
+    code: 'securityHologram',
+  ),
 ];
 
 /// The looping animations.
