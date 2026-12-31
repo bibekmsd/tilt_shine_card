@@ -365,6 +365,9 @@ class TiltShineController extends ChangeNotifier {
   /// await controller.play(const TiltAnimation.celebrate());
   /// ```
   ///
+  /// An endless [TiltAnimation.sequence] or [TiltAnimation.parallel] ends
+  /// when each of its looping children has run once.
+  ///
   /// Completes when it ends or is cut short, for example by the user
   /// touching the card or by another animation. Without an attached card,
   /// while the card is frozen, or when motion should be reduced, it
@@ -389,6 +392,11 @@ class TiltShineController extends ChangeNotifier {
   /// It holds the [tilt], [spin], [spinX], whether the card [isFrozen], and
   /// how far the card's own [TiltAnimation] is, but not one started with
   /// [play]. A frozen card has no running animation.
+  ///
+  /// Of an endless [TiltAnimation.sequence] or [TiltAnimation.parallel], the
+  /// progress says where in its loop the card is, so [restore] does not play
+  /// the introduction again. If it loops several animations of different
+  /// lengths at once, how they were lined up is not kept.
   CardSnapshot snapshot() => CardSnapshot(
     tilt: tilt,
     spin: spin,
