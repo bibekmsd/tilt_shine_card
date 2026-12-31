@@ -61,6 +61,8 @@ export 'src/share/portable_card.dart'
 export 'src/share/portable_card_view.dart'
     show PortableCardView, PortableElementBuilder, PortableImageBuilder;
 export 'src/utils/tilt_math.dart' show TiltMath;
+export 'src/widgets/card_carousel.dart'
+    show CardCarousel, CardCarouselController, CarouselLayout;
 export 'src/widgets/card_deck.dart' show CardDeck, CardDeckController;
 export 'src/widgets/card_inspector.dart'
     show
@@ -75,3 +77,4 @@ export 'src/widgets/tilt_emboss.dart' show TiltEmboss;
 export 'src/widgets/tilt_scope.dart' show TiltFrame, TiltScope;
 export 'src/widgets/tilt_shine.dart' show TiltShine;
 export 'src/widgets/tilt_shine_card.dart' show TiltShineCard;
+export 'src/widgets/tilt_shine_group.dart' show TiltShineGroup;

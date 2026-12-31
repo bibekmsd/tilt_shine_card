@@ -341,6 +341,9 @@ class TiltShineController extends ChangeNotifier {
   /// await controller.play(const TiltAnimation.celebrate());
   /// ```
   ///
+  /// An endless [TiltAnimation.sequence] or [TiltAnimation.parallel] ends
+  /// when each of its looping children has run once.
+  ///
   /// Completes when it ends or is cut short, for example by the user
   /// touching the card or by another animation. Without an attached card,
   /// while the card is frozen, or when motion should be reduced, it
