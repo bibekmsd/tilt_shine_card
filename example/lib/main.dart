@@ -227,29 +227,33 @@ class _PlaygroundState extends State<Playground> {
     final maxAngle = design.maxAngle;
     final card = Column(
       children: [
-        Center(
-          child: SizedBox(
-            width: 260,
-            height: 360,
-            child: TiltShineCard(
-              controller: _controller,
-              tilt: TiltConfig(maxAngle: design.maxAngle),
-              shine: _shine,
-              shadow: const ShadowConfig(),
-              edge: _thickness > 0
-                  ? EdgeConfig(
-                      thickness: _thickness,
-                      bevel: _bevel,
-                      highlight: _bevel > 0 ? 0.8 : 0,
-                    )
-                  : null,
-              animation: _animation.value,
-              borderRadius: BorderRadius.circular(design.radius),
-              spin: const SpinConfig(),
-              back: design.back,
-              // Tab to the card, then Enter or Space flips it.
-              focusable: true,
-              child: design.front,
+        // As tall as the tallest design, so the controls below stay put.
+        SizedBox(
+          height: 360,
+          child: Center(
+            child: SizedBox.fromSize(
+              size: design.size,
+              child: TiltShineCard(
+                controller: _controller,
+                tilt: TiltConfig(maxAngle: design.maxAngle),
+                shine: _shine,
+                shadow: const ShadowConfig(),
+                edge: _thickness > 0
+                    ? EdgeConfig(
+                        thickness: _thickness,
+                        bevel: _bevel,
+                        highlight: _bevel > 0 ? 0.8 : 0,
+                      )
+                    : null,
+                animation: _animation.value,
+                borderRadius: BorderRadius.circular(design.radius),
+                shape: design.shape,
+                spin: const SpinConfig(),
+                back: design.back,
+                // Tab to the card, then Enter or Space flips it.
+                focusable: true,
+                child: design.front,
+              ),
             ),
           ),
         ),
@@ -377,7 +381,9 @@ class _PlaygroundState extends State<Playground> {
             intensity: _intensity,
             animation: _animation,
             maxAngle: maxAngle,
+            size: design.size,
             radius: design.radius,
+            round: design.round,
             thickness: _thickness,
             bevel: _bevel,
             twoSided: design.back != null,
@@ -492,6 +498,8 @@ class Gallery extends StatelessWidget {
       spacing: 32,
       runSpacing: 40,
       alignment: WrapAlignment.center,
+      // The cards differ in height; line up their captions.
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
         for (var i = 0; i < cardDesigns.length; i++)
           _GalleryItem(
@@ -523,14 +531,14 @@ class _GalleryItem extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: 240,
-          height: 340,
+        SizedBox.fromSize(
+          size: design.size,
           child: TiltShineCard(
             tilt: TiltConfig(maxAngle: design.maxAngle),
             shine: design.shineConfig(),
             shadow: const ShadowConfig(),
             borderRadius: BorderRadius.circular(design.radius),
+            shape: design.shape,
             spin: const SpinConfig(),
             back: design.back,
             child: design.front,
@@ -539,6 +547,7 @@ class _GalleryItem extends StatelessWidget {
         const SizedBox(height: 12),
         Text(design.name, style: theme.textTheme.titleSmall),
         Text(design.description, style: theme.textTheme.bodySmall),
+        Text(design.sizeLabel, style: theme.textTheme.bodySmall),
         const SizedBox(height: 4),
         inPlayground
             ? const TextButton(onPressed: null, child: Text('In playground'))

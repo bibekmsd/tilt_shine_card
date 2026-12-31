@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tilt_shine_card/tilt_shine_card.dart';
 import 'package:tilt_shine_card_example/cards.dart';
 import 'package:tilt_shine_card_example/benchmark.dart';
+import 'package:tilt_shine_card_example/designs.dart';
 import 'package:tilt_shine_card_example/main.dart';
 import 'package:tilt_shine_card_example/options.dart';
 
@@ -64,8 +65,8 @@ void main() {
     await tester.pumpWidget(const ExampleApp());
     // By text: on older Flutter, TextButton.icon builds a private subclass.
     final open = find.text('Open in playground');
-    // Four designs are not in the playground yet.
-    expect(open, findsNWidgets(4));
+    // Every design but one is not in the playground yet.
+    expect(open, findsNWidgets(cardDesigns.length - 1));
 
     // The selected design (Nebula Drake) has no button, so the first is Premium.
     await tester.ensureVisible(open.first);
@@ -84,6 +85,53 @@ void main() {
       find.widgetWithText(ChoiceChip, 'Premium'),
     );
     expect(chip.selected, isTrue);
+  });
+
+  testWidgets('each design keeps its size in the gallery and playground', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ExampleApp());
+    final gallery = find.descendant(
+      of: find.byType(Gallery),
+      matching: find.byType(TiltShineCard),
+    );
+    expect(gallery, findsNWidgets(cardDesigns.length));
+    for (final (i, design) in cardDesigns.indexed) {
+      expect(tester.getSize(gallery.at(i)), design.size, reason: design.name);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, design.name));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(_playgroundCard()), design.size);
+      expect(
+        find.textContaining('width: ${design.size.width.round()},'),
+        findsOneWidget,
+      );
+      // Both faces fit.
+      await tester.tap(find.text('Flip'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: design.name);
+    }
+  });
+
+  testWidgets('the gallery fits a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 8000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Gallery(selected: 0, onOpen: (_) {}),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the playground shows every option and its code', (tester) async {

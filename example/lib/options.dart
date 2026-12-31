@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:tilt_shine_card/tilt_shine_card.dart';
 
 /// Something the playground can switch to, and the code that creates it.
@@ -44,7 +45,9 @@ String cardCode({
   required double intensity,
   required Option<TiltAnimation?> animation,
   required double maxAngle,
+  required Size size,
   required double radius,
+  required bool round,
   required double thickness,
   required double bevel,
   required bool twoSided,
@@ -56,19 +59,26 @@ String cardCode({
     final name => 'const ShineConfig.$name(intensity: $amount)',
   };
   return [
-    'TiltShineCard(',
-    '  tilt: const TiltConfig(maxAngle: ${maxAngle.round()}),',
-    '  shine: $shineCode,',
-    '  shadow: const ShadowConfig(),',
+    'SizedBox(',
+    '  width: ${size.width.round()},',
+    '  height: ${size.height.round()},',
+    '  child: TiltShineCard(',
+    '    tilt: const TiltConfig(maxAngle: ${maxAngle.round()}),',
+    '    shine: $shineCode,',
+    '    shadow: const ShadowConfig(),',
     if (thickness > 0)
-      '  edge: const EdgeConfig(thickness: ${thickness.round()}'
+      '    edge: const EdgeConfig(thickness: ${thickness.round()}'
           '${bevel > 0 ? ', bevel: ${bevel.round()}, highlight: 0.8' : ''}),',
     if (animation.value != null)
-      '  animation: const TiltAnimation.${animation.code}(),',
-    '  borderRadius: BorderRadius.circular(${radius.round()}),',
-    '  spin: const SpinConfig(),',
-    if (twoSided) '  back: const MyCardBack(),',
-    '  child: const MyCard(),',
+      '    animation: const TiltAnimation.${animation.code}(),',
+    if (round)
+      '    shape: const CircleBorder(),'
+    else
+      '    borderRadius: BorderRadius.circular(${radius.round()}),',
+    '    spin: const SpinConfig(),',
+    if (twoSided) '    back: const MyCardBack(),',
+    '    child: const MyCard(),',
+    '  ),',
     ')',
   ].join('\n');
 }

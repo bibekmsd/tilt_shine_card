@@ -48,7 +48,7 @@ class MembershipCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -504,7 +504,7 @@ class MembershipCardBack extends StatelessWidget {
           ),
           const Spacer(),
           const Padding(
-            padding: EdgeInsets.all(20),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
             child: Text(
               'AURUM',
               textAlign: TextAlign.right,
@@ -516,6 +516,109 @@ class MembershipCardBack extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A wide event ticket with a tear-off stub.
+class TicketCard extends StatelessWidget {
+  const TicketCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF2A1240), Color(0xFF0B1630)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        child: Row(
+          children: [
+            const Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ADMIT ONE',
+                      style: TextStyle(
+                        color: Color(0xFFFFD740),
+                        fontSize: 11,
+                        letterSpacing: 3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Starlight Night',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Row C  ·  Seat 14',
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            // The perforation.
+            Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var i = 0; i < 9; i++)
+                  Container(width: 2, height: 4, color: Colors.white38),
+              ],
+            ),
+            const SizedBox(width: 14),
+            const Icon(Icons.qr_code_2, size: 56, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A small round badge.
+class BadgeCard extends StatelessWidget {
+  const BadgeCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF46515E), Color(0xFF1A1F26)],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(26),
+        child: FittedBox(
+          child: Column(
+            children: [
+              Icon(Icons.military_tech, size: 60, color: Color(0xFFCFE8EF)),
+              Text(
+                'LEVEL 7',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  letterSpacing: 2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

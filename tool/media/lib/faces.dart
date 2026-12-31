@@ -98,3 +98,98 @@ class ShowcaseFace extends StatelessWidget {
     );
   }
 }
+
+/// A card face that lays itself out for any size, from a badge to a banner.
+class AdaptiveFace extends StatelessWidget {
+  /// Creates a face.
+  const AdaptiveFace({
+    super.key,
+    this.name,
+    required this.icon,
+    required this.colors,
+    this.accent = Colors.white,
+  });
+
+  /// Short label at the top left; leave it out on small cards.
+  final String? name;
+
+  /// The emblem.
+  final IconData icon;
+
+  /// Background gradient, top left to bottom right.
+  final List<Color> colors;
+
+  /// Colour of the emblem and the details.
+  final Color accent;
+
+  Widget _bar(double width, Color color) => Container(
+    width: width,
+    height: 6,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(3),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final size = constraints.biggest;
+      final wide = size.width > size.height * 1.3;
+      final emblem = size.shortestSide * (name == null ? 0.6 : 0.5);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Align(
+              alignment: wide ? const Alignment(0.86, 0) : Alignment.center,
+              child: Container(
+                width: emblem,
+                height: emblem,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: accent.withValues(alpha: 0.6)),
+                  color: Colors.black.withValues(alpha: 0.25),
+                ),
+                child: Icon(icon, size: emblem * 0.58, color: accent),
+              ),
+            ),
+            if (name case final name?) ...[
+              Positioned(
+                left: 16,
+                top: 16,
+                child: Text(
+                  name.toUpperCase(),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                bottom: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _bar(44, accent.withValues(alpha: 0.85)),
+                    const SizedBox(height: 8),
+                    _bar(80, Colors.white.withValues(alpha: 0.35)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}

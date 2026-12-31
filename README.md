@@ -61,6 +61,12 @@ SizedBox(
 The card takes the size of its child. Give it a size with a `SizedBox` or
 `AspectRatio` if the child has none.
 
+Any size and proportion works, from a small badge to a wide ticket:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/sizes_grid.png" width="820" alt="Seven cards of different sizes: a bank card, a ticket, a trading card, a square, a round badge, a mini card and a tall bookmark.">
+</p>
+
 For the simplest case there is also `TiltCard`, configured with plain values:
 
 ```dart

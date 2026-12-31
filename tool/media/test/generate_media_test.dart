@@ -415,6 +415,200 @@ void main() {
     endStudio(tester);
   });
 
+  testWidgets('sizes_grid.png', (tester) async {
+    // One card per common format, all drawn at the same scale.
+    final cards =
+        <
+          ({
+            String name,
+            Size size,
+            ShineConfig shine,
+            double radius,
+            ShapeBorder? shape,
+            Widget face,
+          })
+        >[
+          (
+            name: 'Bank card',
+            size: const Size(300, 190),
+            shine: const ShineConfig.gold(),
+            radius: 16,
+            shape: null,
+            face: const AdaptiveFace(
+              name: 'Aurum',
+              icon: Icons.contactless_outlined,
+              colors: [Color(0xFF2B2416), Color(0xFF0D0D0D)],
+              accent: Color(0xFFE6C35C),
+            ),
+          ),
+          (
+            name: 'Ticket',
+            size: const Size(300, 100),
+            shine: const ShineConfig.aurora(),
+            radius: 12,
+            shape: null,
+            face: const AdaptiveFace(
+              name: 'Admit one',
+              icon: Icons.confirmation_number_outlined,
+              colors: [Color(0xFF0C2233), Color(0xFF0A0F24)],
+              accent: Color(0xFF9EF2D0),
+            ),
+          ),
+          (
+            name: 'Trading card',
+            size: const Size(248, 368),
+            shine: const ShineConfig.holographic(intensity: 0.6),
+            radius: 18,
+            shape: null,
+            face: const AdaptiveFace(
+              name: 'Holo',
+              icon: Icons.auto_awesome,
+              colors: [Color(0xFF6C7BE0), Color(0xFFC9B8EC)],
+              accent: Color(0xFFFFF3C4),
+            ),
+          ),
+          (
+            name: 'Square',
+            size: const Size(170, 170),
+            shine: const ShineConfig.cosmos(),
+            radius: 16,
+            shape: null,
+            face: const AdaptiveFace(
+              name: 'Cosmos',
+              icon: Icons.public,
+              colors: [Color(0xFF1A1446), Color(0xFF070816)],
+              accent: Color(0xFFB9A6FF),
+            ),
+          ),
+          (
+            name: 'Badge',
+            size: const Size(120, 120),
+            shine: const ShineConfig.brushedMetal(),
+            radius: 0,
+            shape: const CircleBorder(),
+            face: const AdaptiveFace(
+              icon: Icons.shield_outlined,
+              colors: [Color(0xFF3E4650), Color(0xFF23282E)],
+              accent: Color(0xFFCFE8EF),
+            ),
+          ),
+          (
+            name: 'Mini',
+            size: const Size(86, 120),
+            shine: const ShineConfig.crackedIce(),
+            radius: 10,
+            shape: null,
+            face: const AdaptiveFace(
+              icon: Icons.ac_unit,
+              colors: [Color(0xFF1E3A6E), Color(0xFF3A2A78)],
+            ),
+          ),
+          (
+            name: 'Bookmark',
+            size: const Size(120, 368),
+            shine: const ShineConfig.galaxy(),
+            radius: 14,
+            shape: null,
+            face: const AdaptiveFace(
+              name: 'Galaxy',
+              icon: Icons.stars,
+              colors: [Color(0xFF2A1240), Color(0xFF0B1630)],
+              accent: Color(0xFFFFD740),
+            ),
+          ),
+        ];
+    await startStudio(tester, const Size(1160, 560));
+    final boundary = GlobalKey();
+    final controllers = List.generate(
+      cards.length,
+      (_) => TiltShineController(),
+    );
+    Widget tile(int i) {
+      final c = cards[i];
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _slot(
+            c.size,
+            TiltShineCard(
+              controller: controllers[i],
+              tilt: const TiltConfig(maxAngle: 16),
+              shine: c.shine,
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              borderRadius: BorderRadius.circular(c.radius),
+              shape: c.shape,
+              child: c.face,
+            ),
+          ),
+          const SizedBox(height: 14),
+          // A fixed height, so the columns of cards line up.
+          SizedBox(
+            height: 40,
+            child: Caption(
+              c.name,
+              subtitle: '${c.size.width.toInt()} × ${c.size.height.toInt()}',
+            ),
+          ),
+        ],
+      );
+    }
+
+    const gap = SizedBox(width: 34, height: 24);
+    await tester.pumpWidget(
+      stage(
+        background: Colors.transparent,
+        Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(36, 36, 36, 20),
+              decoration: BoxDecoration(
+                color: stageColor,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [tile(0), gap, tile(1)],
+                  ),
+                  gap,
+                  tile(2),
+                  gap,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      tile(3),
+                      gap,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [tile(4), gap, tile(5)],
+                      ),
+                    ],
+                  ),
+                  gap,
+                  tile(6),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < cards.length; i++) {
+      final a = -0.6 + i * 0.12;
+      controllers[i].setTilt(
+        Offset(0.55 * math.cos(a), -0.45 + 0.05 * (i % 2)),
+        animate: false,
+      );
+    }
+    await tester.pump();
+    final size = await writePng(tester, '$_media/sizes_grid.png', boundary);
+    debugPrint('sizes_grid.png: ${size ~/ 1024} KB');
+    endStudio(tester);
+  });
+
   testWidgets('holographic_tilt.gif', (tester) async {
     // The first screenshot: pub.dev uses its first frame as the thumbnail,
     // so the loop starts tilted with the shine across the card.
