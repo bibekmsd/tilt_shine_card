@@ -491,6 +491,64 @@ Without `edge` the card stays flat, as before. `TiltCard` takes
 TiltCard(thickness: 6, child: MyCustomCard())
 ```
 
+## Bending
+
+Give the card a `bend` to make it flexible. It curls like paper or a playing
+card, with its outline, shine and shadow, instead of staying a rigid plate:
+
+```dart
+TiltShineCard(
+  bend: const BendConfig(followTilt: 0.6),   // flexes as it tilts and spins
+  shadow: const ShadowConfig(),
+  child: MyCustomCard(),
+)
+```
+
+| `BendConfig` | |
+| --- | --- |
+| `amount` | A fixed bend from -1 to 1. Positive curls the sides toward the viewer, negative makes the middle bulge. |
+| `angle` | The direction in degrees: `0` curls the left and right sides, `90` the top and bottom, `45` and `-45` two corners. |
+| `followTilt` | How much the card flexes at full tilt, or a quarter turn into a spin. |
+| `animation` | Any `ValueListenable<double>`, such as an `AnimationController`, added to `amount`. |
+| `maxAngle`, `shading` | How far the sides turn at a bend of 1, and how strongly the light shows the curve. |
+
+Drive it yourself, without rebuilding the card:
+
+```dart
+final flex = AnimationController(vsync: this, lowerBound: -1, value: 0);
+
+TiltShineCard(
+  bend: BendConfig(angle: 90, animation: flex),
+  child: MyCustomCard(),
+)
+```
+
+A card that is flat at the moment is drawn exactly as one without a `bend`.
+While it is bent, an image of the card is drawn on the curved surface. The
+image follows changes of the content, taps land on what is seen, and PNG
+exports show the bend. A card with an `edge` stays rigid.
+
+## Glass
+
+Give the card a `refraction` to make it a plate of glass. What is behind the
+card shows through it, bent by the rounded border, and moves as the card tilts:
+
+```dart
+TiltShineCard(
+  refraction: const RefractionConfig(blur: 1.5, tint: Color(0x22FFFFFF)),
+  shadow: const ShadowConfig(),
+  child: const Center(child: Text('Glass')),   // no opaque background
+)
+```
+
+`thickness` sets how far the background is displaced, `bevel` the width of the
+rounded border, `dispersion` how far it splits colours and `rim` how much light
+it catches. The shine, `edge`, `shape` and `back` work as usual.
+
+Bending the background needs Impeller, the default renderer on iOS and Android.
+Elsewhere, such as on the web, the card shows frosted glass instead: a blurred
+background with the same tint and rim. Preview it with `useShader: false`.
+
 ## Shapes
 
 A card can have any outline. It clips the content, and the shadow and the

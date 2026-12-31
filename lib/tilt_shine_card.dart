@@ -32,6 +32,7 @@ export 'src/effects/security_hologram_effect.dart' show SecurityHologramEffect;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
 export 'src/effects/tilt_shine_shaders.dart' show TiltShineShaders;
+export 'src/models/bend_config.dart' show BendConfig;
 export 'src/models/card_events.dart' show CardHaptics, CardSide, HapticType;
 export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
 export 'src/models/card_snapshot.dart' show CardSnapshot;
@@ -39,6 +40,7 @@ export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
 export 'src/models/environment_map.dart' show EnvironmentKind, EnvironmentMap;
 export 'src/models/light_config.dart' show CardLight, LightConfig;
 export 'src/models/material_maps.dart' show MaterialMaps;
+export 'src/models/refraction_config.dart' show RefractionConfig;
 export 'src/models/security_hologram.dart' show SecurityHologram;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;

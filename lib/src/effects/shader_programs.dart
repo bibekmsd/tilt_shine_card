@@ -31,6 +31,7 @@ abstract final class ShaderPrograms {
     'matte_metallic',
     'pearlescent',
     'prismatic',
+    'refraction',
     'security_hologram',
     'textured',
   ];

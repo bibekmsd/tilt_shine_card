@@ -54,3 +54,4 @@ flutter:
     - shaders/environment.frag
     - shaders/security_hologram.frag
     - shaders/card_lights.frag
+    - shaders/refraction.frag

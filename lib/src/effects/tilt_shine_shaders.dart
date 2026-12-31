@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../models/light_config.dart';
+import '../models/refraction_config.dart';
 import '../models/shine_config.dart';
 import 'card_lights_effect.dart';
 import 'shader_programs.dart';
@@ -29,7 +30,8 @@ abstract final class TiltShineShaders {
   /// [ShineConfig.gold], and [ShineConfig.none] are fine and do nothing.
   ///
   /// Give the [light] of your cards if it has [LightConfig.extra] lights,
-  /// whose pools have a shader too. With a [context], the images of the
+  /// whose pools have a shader too, and their [refraction] if they are of
+  /// glass. With a [context], the images of the
   /// shines, such as [ShineConfig.maps], are loaded into the image cache as
   /// well.
   ///
@@ -40,6 +42,7 @@ abstract final class TiltShineShaders {
   static Future<bool> preload(
     Iterable<ShineConfig> shines, {
     LightConfig? light,
+    RefractionConfig? refraction,
     BuildContext? context,
   }) {
     final names = <String>{};
@@ -61,6 +64,7 @@ abstract final class TiltShineShaders {
         CardLightsEffect.lightsOf(TiltFrame(lighting: light)).isNotEmpty) {
       names.add('card_lights');
     }
+    if (refraction != null && refraction.useShader) names.add('refraction');
     return _load(names, [
       if (context != null)
         for (final image in images)

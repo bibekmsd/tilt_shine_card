@@ -235,6 +235,55 @@ class _FeaturesPageState extends State<FeaturesPage> {
         ),
       ),
     ),
+    const Exhibit(
+      name: 'Bending',
+      description: 'It flexes as it tilts and spins',
+      actions: [],
+      child: SizedBox(
+        width: 210,
+        height: 290,
+        child: TiltShineCard(
+          bend: BendConfig(amount: -0.25, followTilt: 0.7, angle: 20),
+          spin: SpinConfig(),
+          shine: ShineConfig.holographic(),
+          shadow: ShadowConfig(),
+          back: CardBack(),
+          child: CollectibleCard(),
+        ),
+      ),
+    ),
+    const Exhibit(
+      name: 'Glass',
+      description: 'Bends what is behind it (with Impeller)',
+      width: 300,
+      actions: [],
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(24)),
+              child: CustomPaint(painter: _StripesPainter()),
+            ),
+          ),
+          SizedBox(
+            width: 200,
+            height: 240,
+            child: TiltShineCard(
+              refraction: RefractionConfig(thickness: 32, bevel: 30),
+              borderRadius: BorderRadius.all(Radius.circular(40)),
+              shadow: ShadowConfig(),
+              child: Center(
+                child: Text(
+                  'Glass',
+                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
     Exhibit(
       name: 'A card in a link',
       description: 'Described by data, so it can be sent',
@@ -243,6 +292,36 @@ class _FeaturesPageState extends State<FeaturesPage> {
       child: PortableCardView(card: portableCard),
     ),
   ];
+}
+
+/// Something busy to look at through the glass.
+class _StripesPainter extends CustomPainter {
+  const _StripesPainter();
+
+  static const _colors = [
+    Color(0xFF26547C),
+    Color(0xFFEF476F),
+    Color(0xFFFFD166),
+    Color(0xFF06D6A0),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 26.0;
+    for (var i = 0; i * step < size.width + size.height; i++) {
+      final x = i * step;
+      canvas.drawLine(
+        Offset(x, -step),
+        Offset(x - size.height, size.height + step),
+        Paint()
+          ..color = _colors[i % _colors.length]
+          ..strokeWidth = step * 0.72,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripesPainter oldDelegate) => false;
 }
 
 /// A card that can be sent as a link.
