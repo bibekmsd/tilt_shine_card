@@ -609,6 +609,176 @@ void main() {
     endStudio(tester);
   });
 
+  testWidgets('features_grid.png', (tester) async {
+    // Run this one with --enable-impeller, or the glass is only frosted.
+    const card = Size(200, 270);
+    const dark = [Color(0xFF26304F), Color(0xFF141826)];
+    Widget face(String name, IconData icon, List<Color> colors, Color accent) =>
+        AdaptiveFace(name: name, icon: icon, colors: colors, accent: accent);
+    final tiles =
+        <(String, String, TiltShineCard Function(TiltShineController))>[
+          (
+            'Reflections',
+            'ShineConfig.environment()',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shine: const ShineConfig.environment(
+                map: EnvironmentMap.sunset(),
+              ),
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              child: face('Sunset', Icons.landscape, dark, Colors.white),
+            ),
+          ),
+          (
+            'Security hologram',
+            'ShineConfig.securityHologram()',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shine: const ShineConfig.securityHologram(),
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              child: const ColoredBox(color: Color(0xFF1B1F2A)),
+            ),
+          ),
+          (
+            'Several lights',
+            'LightConfig(extra: [...])',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shine: const ShineConfig.brushedMetal(),
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              edge: const EdgeConfig(thickness: 10, bevel: 3, highlight: 0.5),
+              light: const LightConfig(
+                position: Offset(-0.5, -0.5),
+                extra: [
+                  CardLight(
+                    position: Offset(0.8, 0.7),
+                    color: Color(0xFFFF4081),
+                  ),
+                  CardLight.rim(
+                    position: Offset(0.8, -0.2),
+                    color: Color(0xFFFF9100),
+                  ),
+                  CardLight.rim(
+                    position: Offset(-0.8, 0.4),
+                    color: Color(0xFF40C4FF),
+                  ),
+                ],
+              ),
+              child: const ColoredBox(color: Color(0xFF22262E)),
+            ),
+          ),
+          (
+            'Embossing',
+            'TiltEmboss()',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shine: const ShineConfig(alwaysVisible: true),
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              child: const ColoredBox(
+                color: Color(0xFF2B3A67),
+                child: Center(
+                  child: TiltEmboss(
+                    depth: 3.5,
+                    child: Icon(
+                      Icons.verified,
+                      size: 130,
+                      color: Color(0xFF33457A),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          (
+            'Bending',
+            'BendConfig()',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shine: const ShineConfig.holographic(intensity: 0.6),
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              bend: const BendConfig(amount: 0.75, angle: 15),
+              child: const CollectibleCard(),
+            ),
+          ),
+          (
+            'Glass',
+            'RefractionConfig()',
+            (controller) => TiltShineCard(
+              controller: controller,
+              shadow: const ShadowConfig(blurRadius: 18, maxShift: 8),
+              borderRadius: BorderRadius.circular(36),
+              refraction: const RefractionConfig(thickness: 32, bevel: 28),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ];
+    await startStudio(tester, const Size(1500, 460));
+    final boundary = GlobalKey();
+    final controllers = [for (final _ in tiles) TiltShineController()];
+    await tester.pumpWidget(
+      stage(
+        background: Colors.transparent,
+        Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
+              decoration: BoxDecoration(
+                color: stageColor,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, (name, code, build)) in tiles.indexed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _slot(
+                            card,
+                            name == 'Glass'
+                                ? Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: const CustomPaint(
+                                          painter: StripesPainter(),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(26),
+                                        child: build(controllers[i]),
+                                      ),
+                                    ],
+                                  )
+                                : build(controllers[i]),
+                          ),
+                          const SizedBox(height: 22),
+                          Caption(name, subtitle: code),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final (i, controller) in controllers.indexed) {
+      controller.setTilt(Offset(0.5, -0.4 + 0.05 * (i % 2)), animate: false);
+    }
+    // The second frame has the images behind the relief and the bend.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final size = await writePng(tester, '$_media/features_grid.png', boundary);
+    debugPrint('features_grid.png: ${size ~/ 1024} KB');
+    endStudio(tester);
+  });
+
   testWidgets('holographic_tilt.gif', (tester) async {
     // The first screenshot: pub.dev uses its first frame as the thumbnail,
     // so the loop starts tilted with the shine across the card.

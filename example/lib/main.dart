@@ -250,8 +250,10 @@ class _PlaygroundState extends State<Playground> {
                 shape: design.shape,
                 spin: const SpinConfig(),
                 back: design.back,
-                // Tab to the card, then Enter or Space flips it.
+                // Tab to the card, then turn it with the arrow keys; Enter
+                // or Space flips it.
                 focusable: true,
+                keyboardRotation: const KeyboardRotation(),
                 child: design.front,
               ),
             ),

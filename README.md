@@ -28,6 +28,10 @@ cards and product cards. Works on Android, iOS, web, macOS, Windows and Linux.
   <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/shaders_grid.png" width="820" alt="The seven shine presets: glare, silver, gold, holographic, cosmos, galaxy foil and etched.">
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibekmsd/tilt_shine_card/main/doc/media/features_grid.png" width="820" alt="Six cards: reflections of a sunset, a security hologram with its hidden shield, a card lit by three lights, an embossed emblem, a bent card and a glass card over stripes.">
+</p>
+
 <sub>Recorded from the real widgets and shaders by
 [`tool/media`](https://github.com/bibekmsd/tilt_shine_card/tree/main/tool/media).
 The GIFs have 256 colours; the PNG shows the shaders at full colour.</sub>
@@ -717,6 +721,23 @@ as if hovered, and Enter or Space flips it when it has a `back`. Pass a
 `focusNode` to manage focus yourself. With the platform's reduce-motion
 setting on, flips are instant.
 
+### Turn the card with the arrow keys
+
+```dart
+TiltShineCard(
+  focusable: true,
+  keyboardRotation: const KeyboardRotation(),
+  child: MyCustomCard(),
+)
+```
+
+| Key | Without `spin` | With `spin` |
+| --- | --- | --- |
+| Arrows | Tilt a quarter of `maxAngle` | Along the swipe direction, spin 30°; the others tilt |
+| Escape, Home | Back to the front, flat | The same |
+
+It is off by default, because a focused card then keeps the arrow keys from scrolling or moving the focus. Screen readers get the same movements as custom actions; translate their labels with `leftLabel`, `rightLabel`, `upLabel`, `downLabel` and `resetLabel`. With reduced motion each step is instant.
+
 ## Parallax layers
 
 Layers inside the card can move by different amounts to create depth.
@@ -771,6 +792,12 @@ frame.angleX;   // degrees
 frame.presence; // 0..1, how active the card is
 ```
 
+`TiltFrame` also has the `scale`, `offset`, `opacity` and `sparkle` of a running `TiltAnimation`. They are in `controller.frame` and `onTiltUpdate`. In a widget inside the card, ask for them with `pose: true`; without it, the widget is not rebuilt when only these change:
+
+```dart
+final frame = TiltScope.of(context, pose: true);
+```
+
 ## Embossing
 
 ```dart
@@ -816,6 +843,24 @@ ignored while the card is frozen, and ignored while the system's reduce
 motion setting is on. Calls from your code (the default,
 `TiltSource.programmatic`) always apply.
 
+### Save and restore where a card is
+
+```dart
+final snapshot = controller.snapshot();
+
+await controller.restore(snapshot);
+```
+
+A `CardSnapshot` holds the tilt, the spin, whether the card is frozen and how far its own animation is. It can be stored or sent as JSON:
+
+```dart
+final json = jsonEncode(controller.snapshot());
+
+await controller.restore(CardSnapshot.fromJson(jsonDecode(json)));
+```
+
+`restore` turns the card the shortest way. Its future completes when the card is there, or when the user or another call moves it first. Pass `animate: false` to jump. Called before the card is built, it is applied when the card appears.
+
 ### Export as PNG
 
 `capturePng` captures the card **in its current perspective**, including its
@@ -824,6 +869,8 @@ shadow, with transparent padding so rotated corners are not cut off.
 ```dart
 final Uint8List png = await controller.capturePng(pixelRatio: 3);
 ```
+
+By default the image has enough room for the rotated corners, the edge, the shadow and a running animation. Its size can therefore differ from angle to angle. For the frames of an animation, `freeze()` the card first, or pass the same `padding` each time.
 
 To share, or record animated GIFs and MP4 videos, use
 [`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export).
@@ -952,7 +999,8 @@ For long lists or grids:
 - Only give a card a `TiltShineController` if you need one.
 - Each layer of `ShineConfig.layered` costs one more compositing layer.
 - Set `quality: TiltQuality.adaptive` to let cards drop layers, and then
-  shaders, while the app misses its frame budget.
+  shaders, while the app misses its frame budget. `TiltShine` follows the
+  `quality` of its card.
 
 To measure on your own devices, run the example with `flutter run --profile`
 and open **Showroom > Benchmark**. It moves 1, 10 or 50 cards at once and

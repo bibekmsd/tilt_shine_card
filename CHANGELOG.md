@@ -36,7 +36,17 @@ Everything here is optional, except where marked with "Changed".
 * `TiltShineGroup` links cards, so that they tilt and spin together.
 * `CardCarousel` and `CardCarouselController`: cards on a 3D ring or as cover
   flow, with swiping, trackpad, wheel, keyboard and screen reader support.
-<!-- core-movement -->
+* `TiltShineCard.keyboardRotation` with `KeyboardRotation`: turn a focused card
+  with the arrow keys, or with screen reader actions.
+* `TiltShineController.snapshot` and `restore`: save and restore a card's
+  tilt, spin, frozen state and animation progress. A `CardSnapshot` can be
+  stored as JSON.
+* `TiltFrame` has the `scale`, `offset`, `opacity` and `sparkle` of a running
+  animation. `TiltScope.of` and `maybeOf` take `pose: true` to rebuild for
+  them.
+* Changed: `onTiltUpdate` is also called while an animation only scales, moves
+  or fades the card.
+
 ### Inspector and sharing
 
 * Fixed: a zoomed card in `CardInspector` could be moved off the screen. Its
@@ -56,7 +66,18 @@ Everything here is optional, except where marked with "Changed".
 
 * Removing a card while a finger is on it no longer throws when the finger
   lifts.
-<!-- core-fixes -->
+* `TiltShine` ignored the `quality` of its card.
+* `captureImage` and `capturePng` cut off strongly turned cards, cards with
+  another `pivot`, large shadows and running animations. The default padding
+  is now worked out from what is painted, and never smaller than before.
+* `captureImage` and `capturePng` throw an `ArgumentError` for a `pixelRatio`
+  that is not positive or a negative `padding`.
+* Two cards with the same controller are reported as an error in release
+  builds too. Handing a controller from one card to another in the same build
+  no longer fails in debug builds.
+* Adaptive quality stayed low for ever after its second recovery.
+* `TiltConfig.copyWith(clearReleaseSpring: true)` and
+  `ShineConfig.copyWith(clearMaps: true)` reset those fields.
 
 ## 1.2.0 - 2026-12-30
 

@@ -78,6 +78,10 @@ Future<void> loadShaders() async {
     'aurora',
     'chrome',
     'matte_metallic',
+    'environment',
+    'security_hologram',
+    'card_lights',
+    'refraction',
   ]) {
     if (await ShaderPrograms.load(name) == null) {
       throw StateError('Shader $name did not load.');

@@ -193,3 +193,34 @@ class AdaptiveFace extends StatelessWidget {
     },
   );
 }
+
+/// Diagonal stripes, to look at through a glass card.
+class StripesPainter extends CustomPainter {
+  /// Creates the stripes.
+  const StripesPainter();
+
+  static const _colors = [
+    Color(0xFF26547C),
+    Color(0xFFEF476F),
+    Color(0xFFFFD166),
+    Color(0xFF06D6A0),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 26.0;
+    for (var i = 0; i * step < size.width + size.height + step; i++) {
+      final x = i * step;
+      canvas.drawLine(
+        Offset(x + step, -step),
+        Offset(x - size.height - step, size.height + step),
+        Paint()
+          ..color = _colors[i % _colors.length]
+          ..strokeWidth = step * 0.75,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(StripesPainter oldDelegate) => false;
+}
