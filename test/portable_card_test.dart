@@ -245,6 +245,21 @@ void main() {
         const ShineConfig.aurora(),
         const ShineConfig.chrome(colors: [Color(0xFF123456)]),
         const ShineConfig.matteMetallic(alwaysVisible: false),
+        const ShineConfig.environment(),
+        const ShineConfig.environment(
+          map: EnvironmentMap.sunset(roughness: 0.25, zoom: 2),
+          colors: [Color(0xFF123456)],
+        ),
+        const ShineConfig.securityHologram(),
+        const ShineConfig.securityHologram(
+          hologram: SecurityHologram(
+            sealAlignment: Alignment(0.5, -0.5),
+            sealSize: 0.4,
+            revealAt: Offset(0.25, 0),
+            revealRange: 0.75,
+            lineSpacing: 9,
+          ),
+        ),
         const ShineConfig(type: ShineType.metallic),
         const ShineConfig.layered([]),
       ];
@@ -258,6 +273,50 @@ void main() {
         _small.copyWith(shine: const ShineConfig.gold()).toJson()['shine'],
         'gold',
       );
+    });
+
+    test('keeps the extra lights', () {
+      const light = LightConfig.studio(
+        extra: [
+          ...LightConfig.studioLights,
+          CardLight(size: 2, followTilt: 0.5, color: Color(0xFF00FF00)),
+        ],
+      );
+      final card = _small.copyWith(light: light);
+      expect(PortableCard.fromJson(card.toJson()).light, light);
+      expect(
+        PortableCard.fromLink(
+          card.toLink(Uri.parse('https://a.example')),
+        ).light,
+        light,
+      );
+    });
+
+    test('limits the lights of others', () {
+      final card = _read({
+        'light': {
+          'extra': [
+            {'size': -1, 'elevation': 0, 'intensity': 1e9},
+            {'rim': true, 'future': 1},
+          ],
+        },
+      });
+      expect(card.light!.extra.first.size, greaterThan(0));
+      expect(card.light!.extra.first.elevation, greaterThan(0));
+      expect(card.light!.extra.first.intensity, 5);
+      expect(card.light!.extra.last, const CardLight.rim());
+      for (final extra in [
+        1,
+        [1],
+        List.filled(9, <String, Object?>{}),
+      ]) {
+        expect(
+          () => _read({
+            'light': {'extra': extra},
+          }),
+          throwsFormatException,
+        );
+      }
     });
 
     test('fails clearly for what it cannot represent', () {
@@ -274,6 +333,22 @@ void main() {
       );
       refuses(
         _small.copyWith(shine: const ShineConfig.custom(MetallicEffect.new)),
+        'card.shine',
+      );
+      refuses(
+        _small.copyWith(
+          shine: const ShineConfig.environment(
+            map: EnvironmentMap.panorama(AssetImage('a')),
+          ),
+        ),
+        'image',
+      );
+      refuses(
+        _small.copyWith(
+          shine: const ShineConfig.securityHologram(
+            hologram: SecurityHologram(artwork: AssetImage('a')),
+          ),
+        ),
         'card.shine',
       );
       refuses(

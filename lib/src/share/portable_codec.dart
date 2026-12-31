@@ -7,7 +7,9 @@ import 'package:flutter/physics.dart';
 
 import '../models/card_snapshot.dart';
 import '../models/edge_config.dart';
+import '../models/environment_map.dart';
 import '../models/light_config.dart';
+import '../models/security_hologram.dart';
 import '../models/shadow_config.dart';
 import '../models/shine_config.dart';
 import '../models/spin_config.dart';
@@ -45,6 +47,9 @@ const Map<String, ShineConfig> _shines = {
   'aurora': ShineConfig.aurora(),
   'chrome': ShineConfig.chrome(),
   'matteMetallic': ShineConfig.matteMetallic(),
+  'studio': ShineConfig.environment(),
+  'sunset': ShineConfig.environment(map: EnvironmentMap.sunset()),
+  'securityHologram': ShineConfig.securityHologram(),
 };
 
 /// See [PortableCard.toJson].
@@ -334,7 +339,63 @@ LightConfig _light(_Fields f, LightConfig d, LightConfig v) => LightConfig(
   color: f.color('color', d.color, v.color),
   intensity: f.number('intensity', d.intensity, v.intensity, 0, 5),
   followTilt: f.number('follow', d.followTilt, v.followTilt, 0, 5),
+  extra: f.objects('extra', const CardLight(), v.extra, 8, _extraLight),
 );
+
+CardLight _extraLight(_Fields f, CardLight _, CardLight v) {
+  final d = f.flag('rim', false, v.isRim)
+      ? const CardLight.rim()
+      : const CardLight();
+  return d.copyWith(
+    position: Offset(
+      f.number('x', d.position.dx, v.position.dx, -5, 5),
+      f.number('y', d.position.dy, v.position.dy, -5, 5),
+    ),
+    elevation: f.number('elevation', d.elevation, v.elevation, 0.01, 10),
+    color: f.color('color', d.color, v.color),
+    intensity: f.number('intensity', d.intensity, v.intensity, 0, 5),
+    size: f.number('size', d.size, v.size, 0.001, 10),
+    followTilt: f.number('follow', d.followTilt, v.followTilt, 0, 5),
+  );
+}
+
+/// The settings of a built-in environment. One with an image does not equal
+/// what this returns, so it is refused.
+EnvironmentMap _environment(_Fields f, EnvironmentMap d, EnvironmentMap v) {
+  final roughness = f.number('roughness', d.roughness, v.roughness, 0, 1);
+  final fresnel = f.number('fresnel', d.fresnel, v.fresnel, 0, 1);
+  final distortion = f.number('distortion', d.distortion, v.distortion, 0, 10);
+  final zoom = f.number('zoom', d.zoom, v.zoom, 0.05, 20);
+  return d.kind == EnvironmentKind.sunset
+      ? EnvironmentMap.sunset(
+          roughness: roughness,
+          fresnel: fresnel,
+          distortion: distortion,
+          zoom: zoom,
+        )
+      : EnvironmentMap.studio(
+          roughness: roughness,
+          fresnel: fresnel,
+          distortion: distortion,
+          zoom: zoom,
+        );
+}
+
+/// The settings of a hologram, without artwork, which is refused likewise.
+SecurityHologram _hologram(_Fields f, SecurityHologram d, SecurityHologram v) =>
+    SecurityHologram(
+      sealAlignment: Alignment(
+        f.number('x', d.sealAlignment.x, v.sealAlignment.x, -2, 2),
+        f.number('y', d.sealAlignment.y, v.sealAlignment.y, -2, 2),
+      ),
+      sealSize: f.number('size', d.sealSize, v.sealSize, 0, 5),
+      revealAt: Offset(
+        f.number('revealX', d.revealAt.dx, v.revealAt.dx, -5, 5),
+        f.number('revealY', d.revealAt.dy, v.revealAt.dy, -5, 5),
+      ),
+      revealRange: f.number('range', d.revealRange, v.revealRange, 0.01, 10),
+      lineSpacing: f.number('lines', d.lineSpacing, v.lineSpacing, 1, 1000),
+    );
 
 // The names are those of CardSnapshot.toJson.
 CardSnapshot _pose(_Fields f, CardSnapshot d, CardSnapshot v) => CardSnapshot(
@@ -362,7 +423,14 @@ ShineConfig _shineFields(_Fields f, ShineConfig d, ShineConfig v) {
     d.blendMode,
     v.blendMode,
   );
+  final environment = d.environment, hologram = d.hologram;
   return d.copyWith(
+    environment: environment == null
+        ? null
+        : f.object('map', environment, v.environment!, _environment),
+    hologram: hologram == null
+        ? null
+        : f.object('seal', hologram, v.hologram!, _hologram),
     intensity: f.number('intensity', d.intensity, v.intensity, 0, 1),
     colors: colors,
     clearColors: colors == null,
@@ -484,6 +552,13 @@ abstract class _Fields {
     String key,
     T standard,
     T value,
+    _Object<T> fields,
+  );
+  List<T> objects<T extends Object>(
+    String key,
+    T standard,
+    List<T> value,
+    int maxLength,
     _Object<T> fields,
   );
   PortableFill fill(String key, PortableFill standard, PortableFill value);
@@ -675,6 +750,20 @@ class _Reader extends _Fields {
     T value,
     _Object<T> fields,
   ) => optional(key, standard, null, fields) ?? standard;
+
+  @override
+  List<T> objects<T extends Object>(
+    String key,
+    T standard,
+    List<T> value,
+    int maxLength,
+    _Object<T> fields,
+  ) => json[key] == null
+      ? const []
+      : List.unmodifiable([
+          for (final (i, item) in _toList(key, json[key], maxLength).indexed)
+            fields(_nested('$key[$i]', item), standard, standard),
+        ]);
 
   @override
   PortableFill fill(String key, PortableFill standard, PortableFill value) =>
@@ -909,6 +998,26 @@ class _Writer extends _Fields {
   }
 
   @override
+  List<T> objects<T extends Object>(
+    String key,
+    T standard,
+    List<T> value,
+    int maxLength,
+    _Object<T> fields,
+  ) {
+    if (value.length > maxLength) {
+      _fail(key, 'with more than $maxLength entries');
+    }
+    if (value.isNotEmpty) {
+      json[key] = [
+        for (final (i, item) in value.indexed)
+          _write('$key[$i]', standard, item, fields),
+      ];
+    }
+    return value;
+  }
+
+  @override
   PortableFill fill(String key, PortableFill standard, PortableFill value) {
     if (value.colors.isEmpty) _fail(key, 'without colours');
     if (value.colors.length == 1) {
@@ -943,13 +1052,16 @@ class _Writer extends _Fields {
       };
     }
     final alike = _shines.entries.where(
-      (e) => e.value.type == value.type && e.value.effect == value.effect,
+      (e) =>
+          e.value.type == value.type &&
+          e.value.effect == value.effect &&
+          e.value.environment?.kind == value.environment?.kind,
     );
     if (alike.isEmpty || value.maps != null) {
       _fail(
         key,
-        'made with ShineConfig.custom or ShineConfig.textured: only the '
-        "package's own effects can be shared",
+        'made with ShineConfig.custom, ShineConfig.textured or an image: only '
+        "the package's own effects can be shared",
       );
     }
     // Silver and gold differ in their colours only.
