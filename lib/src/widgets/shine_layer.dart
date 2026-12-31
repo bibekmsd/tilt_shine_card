@@ -3,10 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../effects/material_effects.dart';
+import '../effects/card_lights_effect.dart';
 import '../effects/shader_programs.dart';
 import '../effects/shine_effect.dart';
-import '../models/material_maps.dart';
 import '../models/shine_config.dart';
 import '../models/tilt_quality.dart';
 import 'tilt_scope.dart';
@@ -36,11 +35,16 @@ class ShineStack {
   final VoidCallback onChanged;
 
   final List<_ShineSlot> _slots = [];
+
+  // The pools of the extra lights, created when there are any.
+  _ShineSlot? _lights;
+  bool _useShaders = true;
   bool _disposed = false;
 
   /// Follows [config], limited to what [quality] allows.
   void update(ShineConfig config, {TiltQuality quality = TiltQuality.high}) {
     var layers = _flatten(config, 1).toList();
+    _useShaders = quality != TiltQuality.low;
     switch (quality) {
       case TiltQuality.high:
       case TiltQuality.adaptive:
@@ -90,7 +94,14 @@ class ShineStack {
   ///
   /// [defaultBlendMode] replaces the default blend mode of each effect, but
   /// not one set in its config.
-  List<ShinePass> passes(TiltFrame frame, {BlendMode? defaultBlendMode}) => [
+  ///
+  /// With [lights], a last pass adds the pools of the [LightConfig.extra]
+  /// lights, if there are any.
+  List<ShinePass> passes(
+    TiltFrame frame, {
+    BlendMode? defaultBlendMode,
+    bool lights = false,
+  }) => [
     for (final slot in _slots)
       if (ShineEffect.opacity(frame, slot.config) > 0.001)
         ShinePass(
@@ -99,7 +110,22 @@ class ShineStack {
               defaultBlendMode ??
               slot.config.effectiveBlendMode,
         ),
+    if (lights && CardLightsEffect.lightsOf(frame).isNotEmpty)
+      ShinePass(
+        (bounds) => _lightSlot().shader(bounds, frame),
+        BlendMode.srcATop,
+      ),
   ];
+
+  _ShineSlot _lightSlot() => (_lights ??= _ShineSlot(this))
+    ..update(
+      ShineConfig(
+        type: ShineType.custom,
+        effect: CardLightsEffect.new,
+        alwaysVisible: true,
+        useShader: _useShaders,
+      ),
+    );
 
   /// Releases the effects.
   void dispose() {
@@ -108,6 +134,8 @@ class ShineStack {
       slot.dispose();
     }
     _slots.clear();
+    _lights?.dispose();
+    _lights = null;
   }
 }
 
@@ -119,7 +147,7 @@ class _ShineSlot {
   ShineEffect? _effect;
   ShineType? _effectType;
   ShineEffect Function()? _effectFactory;
-  _MapImages? _images;
+  _ShineImages? _images;
 
   // The last shader and what it was made for. A repaint with the same
   // inputs, for example while the content changes but the card does not
@@ -137,6 +165,9 @@ class _ShineSlot {
       _effect = ShineEffect.forConfig(value);
       _effectType = value.type;
       _effectFactory = value.effect;
+      // The next effect must not start with the images of this one.
+      _images?.dispose();
+      _images = null;
       _lastShader = null;
     }
     final effect = _effect;
@@ -150,25 +181,32 @@ class _ShineSlot {
   }
 
   void resolveImages(BuildContext context) {
-    final maps = config.useShader && _effect is TexturedEffect
-        ? config.maps
-        : null;
-    if (maps == null) {
+    final effect = _effect;
+    final providers = config.useShader && effect is ImageShineEffect
+        ? effect.imagesOf(config)
+        : const <ImageProvider?>[];
+    if (providers.every((provider) => provider == null)) {
       _images?.dispose();
       _images = null;
     } else {
-      (_images ??= _MapImages(_changed)).resolve(maps, context);
+      (_images ??= _ShineImages(_changed)).resolve(providers, context);
     }
   }
 
   void _changed() {
     _lastShader = null;
-    if (!stack._disposed && stack._slots.contains(this)) stack.onChanged();
+    if (stack._disposed) return;
+    if (this == stack._lights || stack._slots.contains(this)) {
+      stack.onChanged();
+    }
   }
 
   Shader shader(Rect bounds, TiltFrame frame) {
-    final opacity = ShineEffect.opacity(frame, config);
     final effect = _effect;
+    // The extra lights have their own strength, whatever the key light's is.
+    final opacity = effect is CardLightsEffect
+        ? 1.0
+        : ShineEffect.opacity(frame, config);
     if (effect == null || opacity <= 0.001) {
       return NoShineEffect.transparent(bounds);
     }
@@ -190,7 +228,7 @@ class _ShineSlot {
     _lastFrame = frame;
     _lastConfig = config;
     _lastUsedShader = usesShader;
-    if (effect is TexturedEffect) effect.images = _images?.images ?? const [];
+    if (effect is ImageShineEffect) effect.images = _images?.images ?? const [];
     return _lastShader = effect.createShader(
       bounds,
       frame,
@@ -226,30 +264,39 @@ class _ShineSlot {
   }
 }
 
-/// Resolves and holds the images of a [MaterialMaps]. A map that fails to
-/// load is reported like any other image error and then left out.
-class _MapImages {
-  _MapImages(this.onChanged);
+/// Resolves and holds the images of an [ImageShineEffect]. An image that
+/// fails to load is reported like any other image error and then left out.
+class _ShineImages {
+  _ShineImages(this.onChanged);
 
   final VoidCallback onChanged;
-  final List<ImageStream?> _streams = List.filled(5, null);
-  final List<ImageInfo?> _infos = List.filled(5, null);
-  late final List<ImageStreamListener> _listeners = [
-    for (var i = 0; i < 5; i++)
+  final List<ImageStream?> _streams = [];
+  final List<ImageInfo?> _infos = [];
+  final List<ImageStreamListener> _listeners = [];
+
+  void _add() {
+    final i = _streams.length;
+    _streams.add(null);
+    _infos.add(null);
+    _listeners.add(
       ImageStreamListener((info, _) {
         _infos[i]?.dispose();
         _infos[i] = info;
         onChanged();
       }),
-  ];
+    );
+  }
 
   List<ui.Image?> get images => [for (final info in _infos) info?.image];
 
-  void resolve(MaterialMaps maps, BuildContext context) {
+  void resolve(List<ImageProvider?> providers, BuildContext context) {
     final configuration = createLocalImageConfiguration(context);
-    final providers = maps.images;
-    for (var i = 0; i < providers.length; i++) {
-      final stream = providers[i]?.resolve(configuration);
+    while (_streams.length < providers.length) {
+      _add();
+    }
+    for (var i = 0; i < _streams.length; i++) {
+      final provider = i < providers.length ? providers[i] : null;
+      final stream = provider?.resolve(configuration);
       final old = _streams[i];
       if (stream?.key == old?.key) continue;
       _streams[i] = stream;

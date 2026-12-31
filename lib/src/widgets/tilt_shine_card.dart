@@ -1360,12 +1360,26 @@ class _TiltShineCardState extends State<TiltShineCard>
     // Always in the tree, so the faces keep their state when the shine
     // fades in or out; it adds no layer while nothing shows.
     final shine = showsBack && widget.backShine != null ? _backShine : _shine;
-    card = ShineMask(passes: shine.passes(frame), child: card);
+    card = ShineMask(passes: shine.passes(frame, lights: true), child: card);
 
     final edge = widget.edge;
     final thick = edge != null && edge.thickness > 0;
     final bevel = thick ? edge.effectiveBevel : 0.0;
     final shape = widget.shape;
+    if (RimLightPainter.lightsOf(frame).isNotEmpty) {
+      final direction = Directionality.maybeOf(context);
+      card = CustomPaint(
+        foregroundPainter: RimLightPainter(
+          frame: frame,
+          borderRadius: widget.borderRadius.resolve(direction),
+          shape: shape,
+          outlines: _outlines,
+          textDirection: direction,
+          inset: bevel,
+        ),
+        child: card,
+      );
+    }
     if (widget.clipBehavior != Clip.none) {
       if (shape != null || bevel > 0) {
         card = ClipPath(

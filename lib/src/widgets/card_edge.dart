@@ -1,10 +1,12 @@
 import 'dart:math' as math;
-import 'dart:ui' show PathMetric, PointMode;
+import 'dart:ui' show PathMetric, PointMode, VertexMode, Vertices;
 
 import 'package:flutter/rendering.dart';
 
 import '../models/edge_config.dart';
 import '../models/light_config.dart';
+import '../utils/tilt_math.dart';
+import 'tilt_scope.dart';
 
 /// Paints the side walls of a card with thickness.
 ///
@@ -111,6 +113,10 @@ class CardEdgePainter extends CustomPainter {
         : _multiply(edge.color, light.color);
     final glint = light?.color ?? const Color(0xFFFFFFFF);
     final power = light?.intensity ?? 1;
+    final extra = [
+      for (final l in light?.extra ?? const <CardLight>[])
+        if (l.intensity > 0) _ExtraLight(l),
+    ];
 
     final m = transform.storage;
     final origin = pivot.alongSize(size);
@@ -203,6 +209,17 @@ class CardEdgePainter extends CustomPainter {
             glint.withValues(alpha: wallColor.a),
             (math.pow(mirror, 18) * edge.highlight * power).clamp(0.0, 1.0),
           )!;
+        }
+        if (extra.isNotEmpty && length > 0) {
+          for (final l in extra) {
+            wallColor = l.addTo(
+              wallColor,
+              edge,
+              vnx / length,
+              vny / length,
+              vnz / length,
+            );
+          }
         }
         final quad = Path()
           ..addPolygon([near[i], near[j], far[j], far[i]], true);
@@ -307,6 +324,227 @@ class CardEdgePainter extends CustomPainter {
       oldDelegate.textDirection != textDirection ||
       oldDelegate.light != light ||
       oldDelegate.pivot != pivot;
+
+  @override
+  bool? hitTest(Offset position) => false;
+}
+
+/// A [LightConfig.extra] light as the walls of an edge see it.
+class _ExtraLight {
+  factory _ExtraLight(CardLight light) {
+    final x = light.position.dx, y = light.position.dy;
+    final z = light.isRim ? light.elevation : -light.elevation;
+    final d = math.sqrt(x * x + y * y + z * z);
+    return _ExtraLight._(light, x / d, y / d, z / d);
+  }
+
+  _ExtraLight._(this.light, this.x, this.y, this.z);
+
+  final CardLight light;
+
+  /// The direction to the light in view space.
+  final double x, y, z;
+
+  /// [wall] with this light added, for a wall with the normal (nx, ny, nz).
+  Color addTo(Color wall, EdgeConfig edge, double nx, double ny, double nz) {
+    final lambert = nx * x + ny * y + nz * z;
+    if (lambert <= 0) return wall;
+    // Halfway between the light and the viewer.
+    final hz = z - 1;
+    final h = math.sqrt(x * x + y * y + hz * hz);
+    final mirror = h == 0 ? 0.0 : (nx * x + ny * y + nz * hz) / h;
+    // What the wall scatters has its own colour too, a glint only that of
+    // the light.
+    final glint = math.pow(math.max(0.0, mirror), 18) * edge.highlight;
+    double add(double wall, double edge, double light) => math.min(
+      1,
+      wall +
+          light *
+              this.light.intensity *
+              (lambert * (0.25 + 0.6 * edge) + glint),
+    );
+    return Color.from(
+      alpha: wall.a,
+      red: add(wall.r, edge.color.r, light.color.r),
+      green: add(wall.g, edge.color.g, light.color.g),
+      blue: add(wall.b, edge.color.b, light.color.b),
+    );
+  }
+}
+
+/// Paints the glow of the [CardLight.rim] lights of [frame] along the border
+/// of a face, from the outline inward, on the sides that face the light.
+///
+/// A foreground painter of the face: it adds no compositing layer.
+class RimLightPainter extends CustomPainter {
+  /// Creates the painter.
+  RimLightPainter({
+    required this.frame,
+    required this.borderRadius,
+    this.shape,
+    this.outlines,
+    this.textDirection,
+    this.inset = 0,
+  });
+
+  /// The rim lights of [frame].
+  static Iterable<CardLight> lightsOf(TiltFrame frame) =>
+      (frame.lighting?.extra ?? const <CardLight>[]).where(
+        (light) => light.isRim && light.intensity > 0 && light.color.a > 0,
+      );
+
+  /// The card's pose and light.
+  final TiltFrame frame;
+
+  /// The card's corners, used without a [shape].
+  final BorderRadius borderRadius;
+
+  /// The card's shape, if it is not a rounded rectangle.
+  final ShapeBorder? shape;
+
+  /// Remembers the outline of [shape] between frames.
+  final ShapeOutlineCache? outlines;
+
+  /// The direction for shapes that depend on it.
+  final TextDirection? textDirection;
+
+  /// The part of the border that a bevel takes.
+  final double inset;
+
+  // How bright the glow is at some depths of its size: a crisp line with a
+  // soft glow behind it.
+  static const List<(double depth, double glow)> _profile = [
+    (0, 1),
+    (0.12, 0.85),
+    (0.25, 0.4),
+    (0.55, 0.14),
+    (1, 0),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final shape = this.shape;
+    final outline = shape == null
+        ? cardOutline(size, borderRadius)
+        : (outlines ?? ShapeOutlineCache()).get(shape, size, textDirection);
+    final points = _withoutDoubles(outline, size, inset);
+    final n = points.length;
+    if (n < 3) return;
+    final m = TiltMath.transform(
+      tilt: frame.tilt,
+      maxAngleRadians: frame.maxAngle * math.pi / 180,
+      perspective: 0,
+      spinRadians: frame.spin * math.pi / 180,
+      spinXRadians: frame.spinX * math.pi / 180,
+    ).storage;
+
+    // The outward normal of each side, and of each corner between two.
+    final sides = [
+      for (var i = 0; i < n; i++)
+        () {
+          final d = points[(i + 1) % n] - points[i];
+          return Offset(d.dy, -d.dx) / d.distance;
+        }(),
+    ];
+    // Smooth across the small steps of a curve, separate at a real corner.
+    Offset normal(int side, int corner) {
+      final a = sides[(corner - 1 + n) % n], b = sides[corner % n];
+      return a.dx * b.dx + a.dy * b.dy < 0.8 ? sides[side] : (a + b) / 2;
+    }
+
+    // Where a point goes when the outline shrinks by one pixel.
+    final inward = [
+      for (var i = 0; i < n; i++)
+        () {
+          final a = sides[(i - 1 + n) % n], b = sides[i];
+          final sum = a + b;
+          final k = 1 + a.dx * b.dx + a.dy * b.dy;
+          // Not too far at a sharp corner.
+          return k < 0.3 ? sum * -1.5 : sum / -k;
+        }(),
+    ];
+
+    for (final light in lightsOf(frame)) {
+      final l = _ExtraLight(light);
+      double lit(Offset normal) {
+        final v =
+            (m[0] * normal.dx + m[4] * normal.dy) * l.x +
+            (m[1] * normal.dx + m[5] * normal.dy) * l.y +
+            (m[2] * normal.dx + m[6] * normal.dy) * l.z;
+        return v <= 0 ? 0 : math.pow(v, 1.4).toDouble();
+      }
+
+      final depth = light.size * size.shortestSide;
+      final positions = <Offset>[];
+      final colors = <Color>[];
+      final indices = <int>[];
+      for (var i = 0; i < n; i++) {
+        final j = (i + 1) % n;
+        final from = lit(normal(i, i)), to = lit(normal(i, i + 1));
+        if (from == 0 && to == 0) continue;
+        final first = positions.length;
+        for (final (at, glow) in _profile) {
+          positions
+            ..add(points[i] + inward[i] * (at * depth))
+            ..add(points[j] + inward[j] * (at * depth));
+          for (final k in [from, to]) {
+            colors.add(
+              light.color.withValues(
+                alpha: (light.color.a * light.intensity * glow * k * 1.25)
+                    .clamp(0.0, 1.0),
+              ),
+            );
+          }
+        }
+        for (var k = 0; k + 1 < _profile.length; k++) {
+          final a = first + 2 * k;
+          indices.addAll([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+        }
+      }
+      if (positions.isEmpty) continue;
+      final vertices = Vertices(
+        VertexMode.triangles,
+        positions,
+        colors: colors,
+        indices: indices,
+      );
+      canvas.drawVertices(vertices, BlendMode.dst, Paint());
+      vertices.dispose();
+    }
+  }
+
+  /// [outline] in the coordinates of the card, scaled down by [inset] like
+  /// the face, without points that lie on each other.
+  static List<Offset> _withoutDoubles(
+    List<Offset> outline,
+    Size size,
+    double inset,
+  ) {
+    final sx = math.max(0.0, 1 - 2 * inset / size.width);
+    final sy = math.max(0.0, 1 - 2 * inset / size.height);
+    final center = size.center(Offset.zero);
+    final points = <Offset>[];
+    for (final p in outline) {
+      final q = center + Offset(p.dx * sx, p.dy * sy);
+      if (points.isEmpty || (q - points.last).distanceSquared > 1e-4) {
+        points.add(q);
+      }
+    }
+    while (points.length > 1 &&
+        (points.first - points.last).distanceSquared <= 1e-4) {
+      points.removeLast();
+    }
+    return points;
+  }
+
+  @override
+  bool shouldRepaint(RimLightPainter oldDelegate) =>
+      oldDelegate.frame != frame ||
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.shape != shape ||
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.inset != inset;
 
   @override
   bool? hitTest(Offset position) => false;

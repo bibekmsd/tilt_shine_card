@@ -4,6 +4,7 @@ library;
 
 export 'src/controllers/tilt_controller.dart'
     show TiltShineController, TiltSource;
+export 'src/effects/environment_effect.dart' show EnvironmentEffect;
 export 'src/effects/holographic_effect.dart'
     show
         CosmosEffect,
@@ -27,14 +28,18 @@ export 'src/effects/material_effects.dart'
         PrismaticEffect,
         TexturedEffect;
 export 'src/effects/parallax_effect.dart' show TiltParallax;
+export 'src/effects/security_hologram_effect.dart' show SecurityHologramEffect;
 export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
+export 'src/effects/tilt_shine_shaders.dart' show TiltShineShaders;
 export 'src/models/card_events.dart' show CardHaptics, CardSide, HapticType;
 export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
 export 'src/models/card_snapshot.dart' show CardSnapshot;
 export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
-export 'src/models/light_config.dart' show LightConfig;
+export 'src/models/environment_map.dart' show EnvironmentKind, EnvironmentMap;
+export 'src/models/light_config.dart' show CardLight, LightConfig;
 export 'src/models/material_maps.dart' show MaterialMaps;
+export 'src/models/security_hologram.dart' show SecurityHologram;
 export 'src/models/shadow_config.dart' show ShadowConfig;
 export 'src/models/shine_config.dart' show ShineConfig, ShineType;
 export 'src/models/spin_config.dart' show SpinConfig, SpinDirection;
@@ -47,6 +52,7 @@ export 'src/widgets/card_inspector.dart' show CardInspector, showCardInspector;
 export 'src/widgets/card_reveal.dart'
     show CardReveal, CardRevealController, ControlledCardBuilder;
 export 'src/widgets/tilt_card.dart' show TiltCard;
+export 'src/widgets/tilt_emboss.dart' show TiltEmboss;
 export 'src/widgets/tilt_scope.dart' show TiltFrame, TiltScope;
 export 'src/widgets/tilt_shine.dart' show TiltShine;
 export 'src/widgets/tilt_shine_card.dart' show TiltShineCard;

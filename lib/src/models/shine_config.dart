@@ -1,9 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../effects/environment_effect.dart';
 import '../effects/material_effects.dart';
+import '../effects/security_hologram_effect.dart';
 import '../effects/shine_effect.dart';
+import 'environment_map.dart';
 import 'material_maps.dart';
+import 'security_hologram.dart';
 
 /// The kind of light effect painted over a card.
 enum ShineType {
@@ -57,6 +61,8 @@ class ShineConfig {
     this.alwaysVisible = false,
     this.effect,
     this.maps,
+    this.environment,
+    this.hologram,
     this.layers,
   }) : assert(intensity >= 0 && intensity <= 1),
        assert(size > 0),
@@ -398,6 +404,51 @@ class ShineConfig {
          alwaysVisible: alwaysVisible,
        );
 
+  /// A polished surface that reflects its surroundings, which slide past and
+  /// bend as the card turns: a built-in studio or sunset, or an image of
+  /// your own. See [EnvironmentMap].
+  ///
+  /// The [colors] paint the built-in surroundings; the first one tints an
+  /// image. Where fragment shaders are unavailable, a gradient in the same
+  /// colours is used.
+  const ShineConfig.environment({
+    EnvironmentMap map = const EnvironmentMap.studio(),
+    double intensity = 0.7,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: EnvironmentEffect.new,
+         environment: map,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
+  /// A security hologram: fine guilloche lines and a seal whose colours and
+  /// shapes change with the angle, and artwork that shows only at one of
+  /// them. See [SecurityHologram].
+  ///
+  /// Where fragment shaders are unavailable, a gradient in the same colours
+  /// is used, and the hidden artwork is not shown at all.
+  const ShineConfig.securityHologram({
+    SecurityHologram hologram = const SecurityHologram(),
+    double intensity = 0.8,
+    List<Color>? colors,
+    bool useShader = true,
+    bool alwaysVisible = true,
+  }) : this(
+         type: ShineType.custom,
+         effect: SecurityHologramEffect.new,
+         hologram: hologram,
+         intensity: intensity,
+         colors: colors,
+         useShader: useShader,
+         alwaysVisible: alwaysVisible,
+       );
+
   /// Several shines on top of each other, from the bottom up, each with its
   /// own settings and blend mode. [intensity] scales all of them.
   ///
@@ -413,6 +464,14 @@ class ShineConfig {
   /// are plenty.
   const ShineConfig.layered(List<ShineConfig> layers, {double intensity = 1})
     : this(type: ShineType.custom, layers: layers, intensity: intensity);
+
+  /// Default colours of [ShineConfig.securityHologram].
+  static const List<Color> securityHologramColors = [
+    Color(0xFF00E5FF),
+    Color(0xFF7C4DFF),
+    Color(0xFFFF4081),
+    Color(0xFFFFD740),
+  ];
 
   /// Disables the light effect.
   static const ShineConfig none = ShineConfig(type: ShineType.none);
@@ -586,6 +645,12 @@ class ShineConfig {
   /// The textures of [ShineConfig.textured].
   final MaterialMaps? maps;
 
+  /// The surroundings of [ShineConfig.environment].
+  final EnvironmentMap? environment;
+
+  /// The pattern of [ShineConfig.securityHologram].
+  final SecurityHologram? hologram;
+
   /// The shines of [ShineConfig.layered], from the bottom up. When set, this
   /// config's own colours, blend mode and other fields besides [intensity]
   /// are not used.
@@ -600,7 +665,9 @@ class ShineConfig {
       case ShineType.glare:
         return const [Color(0xFFFFFFFF)];
       case ShineType.custom:
-        return materialDefaults(effect)?.colors ?? const [Color(0xFFFFFFFF)];
+        return environment?.defaultColors ??
+            materialDefaults(effect)?.colors ??
+            const [Color(0xFFFFFFFF)];
       case ShineType.metallic:
         return silverColors;
       case ShineType.holographic:
@@ -640,7 +707,7 @@ class ShineConfig {
   ///
   /// Giving an [effect] or [layers] without a [type] makes the copy
   /// [ShineType.custom], and each replaces the other. Changing [type] to
-  /// anything else drops both, and the [maps].
+  /// anything else drops both, and the [maps], [environment] and [hologram].
   ShineConfig copyWith({
     ShineType? type,
     double? intensity,
@@ -654,6 +721,8 @@ class ShineConfig {
     bool? alwaysVisible,
     ShineEffect Function()? effect,
     MaterialMaps? maps,
+    EnvironmentMap? environment,
+    SecurityHologram? hologram,
     List<ShineConfig>? layers,
   }) {
     final newType =
@@ -674,6 +743,12 @@ class ShineConfig {
       alwaysVisible: alwaysVisible ?? this.alwaysVisible,
       effect: custom && newLayers == null ? (effect ?? this.effect) : null,
       maps: custom && newLayers == null ? (maps ?? this.maps) : null,
+      environment: custom && newLayers == null
+          ? (environment ?? this.environment)
+          : null,
+      hologram: custom && newLayers == null
+          ? (hologram ?? this.hologram)
+          : null,
       layers: newLayers,
     );
   }
@@ -691,6 +766,8 @@ class ShineConfig {
       other.alwaysVisible == alwaysVisible &&
       other.effect == effect &&
       other.maps == maps &&
+      other.environment == environment &&
+      other.hologram == hologram &&
       listEquals(other.layers, layers);
 
   @override
@@ -705,6 +782,8 @@ class ShineConfig {
     alwaysVisible,
     effect,
     maps,
+    environment,
+    hologram,
     layers == null ? null : Object.hashAll(layers!),
   );
 }

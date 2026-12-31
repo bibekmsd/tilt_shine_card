@@ -2,15 +2,19 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../models/environment_map.dart';
 import '../models/shine_config.dart';
 import '../widgets/tilt_scope.dart';
+import 'environment_effect.dart';
+import 'security_hologram_effect.dart';
 import 'shader_programs.dart';
 import 'shine_effect.dart';
 
 /// The base of the material effects: a bundled shader, with a sweep through
-/// the material's colours where shaders are unavailable.
-abstract class _MaterialEffect extends ShaderShineEffect {
-  _MaterialEffect(super.programName);
+/// the material's colours where shaders are unavailable. Not exported.
+abstract class MaterialEffect extends ShaderShineEffect {
+  /// Creates an effect for the shader `shaders/[programName].frag`.
+  MaterialEffect(super.programName);
 
   @override
   Shader fallback(
@@ -40,77 +44,77 @@ abstract class _MaterialEffect extends ShaderShineEffect {
 
 /// The effect of [ShineConfig.pearlescent]. Uses `shaders/pearlescent.frag`, or a
 /// gradient where shaders are unavailable.
-class PearlescentEffect extends _MaterialEffect {
+class PearlescentEffect extends MaterialEffect {
   /// Creates the effect.
   PearlescentEffect() : super('pearlescent');
 }
 
 /// The effect of [ShineConfig.brushedMetal]. Uses `shaders/brushed_metal.frag`, or a
 /// gradient where shaders are unavailable.
-class BrushedMetalEffect extends _MaterialEffect {
+class BrushedMetalEffect extends MaterialEffect {
   /// Creates the effect.
   BrushedMetalEffect() : super('brushed_metal');
 }
 
 /// The effect of [ShineConfig.crackedIce]. Uses `shaders/cracked_ice.frag`, or a
 /// gradient where shaders are unavailable.
-class CrackedIceEffect extends _MaterialEffect {
+class CrackedIceEffect extends MaterialEffect {
   /// Creates the effect.
   CrackedIceEffect() : super('cracked_ice');
 }
 
 /// The effect of [ShineConfig.carbonFiber]. Uses `shaders/carbon_fiber.frag`, or a
 /// gradient where shaders are unavailable.
-class CarbonFiberEffect extends _MaterialEffect {
+class CarbonFiberEffect extends MaterialEffect {
   /// Creates the effect.
   CarbonFiberEffect() : super('carbon_fiber');
 }
 
 /// The effect of [ShineConfig.glass]. Uses `shaders/glass.frag`, or a
 /// gradient where shaders are unavailable.
-class GlassEffect extends _MaterialEffect {
+class GlassEffect extends MaterialEffect {
   /// Creates the effect.
   GlassEffect() : super('glass');
 }
 
 /// The effect of [ShineConfig.embossedFoil]. Uses `shaders/embossed_foil.frag`, or a
 /// gradient where shaders are unavailable.
-class EmbossedFoilEffect extends _MaterialEffect {
+class EmbossedFoilEffect extends MaterialEffect {
   /// Creates the effect.
   EmbossedFoilEffect() : super('embossed_foil');
 }
 
 /// The effect of [ShineConfig.diamond]. Uses `shaders/diamond.frag`, or a
 /// gradient where shaders are unavailable.
-class DiamondEffect extends _MaterialEffect {
+class DiamondEffect extends MaterialEffect {
   /// Creates the effect.
   DiamondEffect() : super('diamond');
 }
 
 /// The effect of [ShineConfig.prismatic]. Uses `shaders/prismatic.frag`, or a
 /// gradient where shaders are unavailable.
-class PrismaticEffect extends _MaterialEffect {
+class PrismaticEffect extends MaterialEffect {
   /// Creates the effect.
   PrismaticEffect() : super('prismatic');
 }
 
 /// The effect of [ShineConfig.aurora]. Uses `shaders/aurora.frag`, or a
 /// gradient where shaders are unavailable.
-class AuroraEffect extends _MaterialEffect {
+class AuroraEffect extends MaterialEffect {
   /// Creates the effect.
   AuroraEffect() : super('aurora');
 }
 
 /// The effect of [ShineConfig.chrome]. Uses `shaders/chrome.frag`, or a
 /// gradient where shaders are unavailable.
-class ChromeEffect extends _MaterialEffect {
+class ChromeEffect extends MaterialEffect {
   /// Creates the effect.
   ChromeEffect() : super('chrome');
 }
 
 /// The effect of [ShineConfig.matteMetallic]. Uses `shaders/matte_metallic.frag`, or a
 /// gradient where shaders are unavailable.
-class MatteMetallicEffect extends _MaterialEffect {
+class MatteMetallicEffect extends MaterialEffect {
   /// Creates the effect.
   MatteMetallicEffect() : super('matte_metallic');
 }
@@ -118,26 +122,13 @@ class MatteMetallicEffect extends _MaterialEffect {
 /// The effect of [ShineConfig.textured]: lights your own [MaterialMaps].
 /// Uses `shaders/textured.frag`, or a gradient where shaders are
 /// unavailable.
-class TexturedEffect extends _MaterialEffect {
+class TexturedEffect extends MaterialEffect with ImageShineEffect {
   /// Creates the effect.
   TexturedEffect() : super('textured');
 
-  static ui.Image? _blank;
-
-  /// Stands in for a missing map: every sampler must have an image.
-  static ui.Image get _placeholder => _blank ??= () {
-    final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawColor(const Color(0xFF808080), BlendMode.src);
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(1, 1);
-    picture.dispose();
-    return image;
-  }();
-
-  /// The loaded images, in the order of [MaterialMaps.images]. An entry is
-  /// `null` while its map is loading or if there is none. Set by the card,
-  /// which owns them.
-  List<ui.Image?> images = const [];
+  @override
+  List<ImageProvider?> imagesOf(ShineConfig config) =>
+      config.maps?.images ?? const [];
 
   @override
   void setMoreUniforms(
@@ -147,7 +138,6 @@ class TexturedEffect extends _MaterialEffect {
     ShineConfig config,
   ) {
     final maps = config.maps;
-    ui.Image? image(int k) => k < images.length ? images[k] : null;
     var i = index;
     shader.setFloat(i++, frame.lighting?.elevation ?? 0.6);
     for (var k = 0; k < 5; k++) {
@@ -158,11 +148,7 @@ class TexturedEffect extends _MaterialEffect {
       ..setFloat(i++, maps?.heightScale ?? 1)
       ..setFloat(i++, maps?.baseRoughness ?? 0.35);
     for (var k = 0; k < 5; k++) {
-      final map = image(k) ?? _placeholder;
-      shader
-        ..setFloat(i++, map.width.toDouble())
-        ..setFloat(i++, map.height.toDouble())
-        ..setImageSampler(k, map);
+      i = setImage(shader, i, k, image(k));
     }
   }
 }
@@ -221,6 +207,14 @@ _defaults = {
   ),
   TexturedEffect.new: (
     colors: ShineConfig.texturedColors,
+    blendMode: BlendMode.srcATop,
+  ),
+  EnvironmentEffect.new: (
+    colors: EnvironmentMap.studioColors,
+    blendMode: BlendMode.srcATop,
+  ),
+  SecurityHologramEffect.new: (
+    colors: ShineConfig.securityHologramColors,
     blendMode: BlendMode.srcATop,
   ),
 };
