@@ -72,6 +72,8 @@ Everything here is optional, except where marked with "Changed".
   is now worked out from what is painted, and never smaller than before.
 * `captureImage` and `capturePng` throw an `ArgumentError` for a `pixelRatio`
   that is not positive or a negative `padding`.
+* `captureImage` and `capturePng` work for a card in a widget tree with its own
+  `BuildOwner`, such as one that is rendered off-screen.
 * Two cards with the same controller are reported as an error in release
   builds too. Handing a controller from one card to another in the same build
   no longer fails in debug builds.

@@ -1656,8 +1656,8 @@ class _TiltShineCardState extends State<TiltShineCard>
     required double pixelRatio,
     EdgeInsets? padding,
   }) {
-    final boundary = _captureKey.currentContext?.findRenderObject();
-    if (boundary is! RenderCaptureBoundary || !boundary.hasSize) {
+    final boundary = _captureBoundary();
+    if (boundary == null || !boundary.hasSize) {
       throw StateError('The card has not been laid out yet.');
     }
     return boundary.capture(
@@ -1665,6 +1665,24 @@ class _TiltShineCardState extends State<TiltShineCard>
       padding: padding,
       measurePadding: _defaultCapturePadding,
     );
+  }
+
+  /// Searched for from the card, as a [GlobalKey] only finds widgets of the
+  /// app's own [BuildOwner], and a card can be in an off-screen tree.
+  RenderCaptureBoundary? _captureBoundary() {
+    RenderCaptureBoundary? found;
+    void visit(RenderObject object) {
+      if (found != null) return;
+      if (object is RenderCaptureBoundary) {
+        found = object;
+      } else {
+        object.visitChildren(visit);
+      }
+    }
+
+    final root = context.findRenderObject();
+    if (root != null) visit(root);
+    return found;
   }
 
   /// Room for everything the card paints in its current pose.
