@@ -1,4 +1,4 @@
-## Unreleased
+## 1.3.0 - 2026-12-31
 
 Everything here is optional, except where marked with "Changed".
 
