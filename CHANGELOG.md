@@ -1,3 +1,63 @@
+## Unreleased
+
+Everything here is optional, except where marked with "Changed".
+
+### Shine and light
+
+* `ShineConfig.environment` (`EnvironmentMap`): reflections of a built-in
+  studio or sunset, a 360° panorama or any picture, with roughness and
+  Fresnel.
+* `ShineConfig.securityHologram` (`SecurityHologram`): guilloche lines and a
+  seal with artwork that shows only at one angle.
+* `LightConfig.extra` with `CardLight` and `CardLight.rim`: fill and rim
+  lights with their own position, colour and strength, on the face, the edge
+  and `TiltEmboss`. `LightConfig.studio()` is a set of three.
+* `TiltEmboss`: raised or sunken text, logos and icons without a height map.
+* `TiltShineShaders.preload([...])` and `preloadAll()`: load the shaders of
+  any shines, and optionally their images, before the first frame. A shader
+  that failed to load can be tried again.
+
+### Flexible and glass cards
+
+* `TiltShineCard.bend` (`BendConfig`): cards that curl with their outline,
+  shine and shadow, by a fixed amount, with the tilt and spin, or from any
+  `ValueListenable`.
+* `TiltShineCard.refraction` (`RefractionConfig`): a glass card that bends
+  what is behind it, with blur, tint, dispersion and a lit rim. It needs
+  Impeller; elsewhere the card shows frosted glass.
+
+### Movement
+
+* `TiltAnimation.sequence`, `parallel` and `pause` compose animations, for
+  example a reveal that is followed by a loop. `TiltPose.combine` adds two
+  poses together.
+* `TiltAnimation` has `poseAfter`, `introDuration` and `pausesAt` to override
+  for movements that are not one repeated run.
+* `TiltShineGroup` links cards, so that they tilt and spin together.
+* `CardCarousel` and `CardCarouselController`: cards on a 3D ring or as cover
+  flow, with swiping, trackpad, wheel, keyboard and screen reader support.
+<!-- core-movement -->
+### Inspector and sharing
+
+* Fixed: a zoomed card in `CardInspector` could be moved off the screen. Its
+  edge now stops at the middle.
+* Changed: zooming in `CardInspector` with a pinch or the wheel keeps the
+  point under the fingers or the cursor in place.
+* Changed: `showCardInspector` can be used with the keyboard: arrows, `+`,
+  `-` and `0`. Set `keyboard: false` for the old behaviour.
+* `CardInspectorController`, and for `CardInspector` and `showCardInspector`:
+  `initialZoom`, `doubleTapZoom`, `enableZoom`, `enablePan`,
+  `enableRotation`, `direction`, `backgroundBuilder` and `overlayBuilder`.
+  Screen readers can zoom.
+* `PortableCard`, a card described by data that goes to JSON and into a link,
+  and `PortableCardView`, which shows it.
+
+### Fixes
+
+* Removing a card while a finger is on it no longer throws when the finger
+  lifts.
+<!-- core-fixes -->
+
 ## 1.2.0 - 2026-12-30
 
 Everything here is optional. Without the new parameters, cards look and

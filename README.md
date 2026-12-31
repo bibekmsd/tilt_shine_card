@@ -971,8 +971,9 @@ The core has no dependencies. Add only what you need:
 
 The [example](example/) app has a playground with every shine, material and
 animation, which writes the code for the card you set up; a showroom with a
-deck, a reveal, a lenticular card, the inspector and a coin; a benchmark; and
-a gallery of card designs.
+deck, a reveal, a lenticular card, the inspector and a coin; a page with
+lights, reflections, bending, glass, linked cards and the carousel; a
+benchmark; and a gallery of card designs in different sizes.
 
 ```sh
 cd example
@@ -995,6 +996,10 @@ flutter run
 - ✅ Animations, vertical spinning, springs, events and haptics
 - ✅ Shapes and bevelled, textured edges
 - ✅ Card deck, reveal, inspector and lenticular pictures
+- ✅ Reflections, security holograms, several lights and automatic embossing
+- ✅ Flexible cards and glass
+- ✅ Composed animations, linked cards and a 3D carousel
+- ✅ Cards as JSON and links
 
 ## License
 

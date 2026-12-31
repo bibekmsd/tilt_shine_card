@@ -258,7 +258,7 @@ class _FeaturesPageState extends State<FeaturesPage> {
       width: 300,
       actions: [],
       child: Stack(
-        alignment: Alignment.center,
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: ClipRRect(
@@ -266,17 +266,19 @@ class _FeaturesPageState extends State<FeaturesPage> {
               child: CustomPaint(painter: _StripesPainter()),
             ),
           ),
-          SizedBox(
-            width: 200,
-            height: 240,
-            child: TiltShineCard(
-              refraction: RefractionConfig(thickness: 32, bevel: 30),
-              borderRadius: BorderRadius.all(Radius.circular(40)),
-              shadow: ShadowConfig(),
-              child: Center(
-                child: Text(
-                  'Glass',
-                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
+          Center(
+            child: SizedBox(
+              width: 200,
+              height: 240,
+              child: TiltShineCard(
+                refraction: RefractionConfig(thickness: 32, bevel: 30),
+                borderRadius: BorderRadius.all(Radius.circular(40)),
+                shadow: ShadowConfig(),
+                child: Center(
+                  child: Text(
+                    'Glass',
+                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ),
