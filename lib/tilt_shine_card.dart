@@ -42,6 +42,8 @@ export 'src/models/tilt_animation.dart' show TiltAnimation, TiltPose;
 export 'src/models/tilt_config.dart' show TiltAxis, TiltConfig;
 export 'src/models/tilt_quality.dart' show TiltQuality;
 export 'src/utils/tilt_math.dart' show TiltMath;
+export 'src/widgets/card_carousel.dart'
+    show CardCarousel, CardCarouselController, CarouselLayout;
 export 'src/widgets/card_deck.dart' show CardDeck, CardDeckController;
 export 'src/widgets/card_inspector.dart' show CardInspector, showCardInspector;
 export 'src/widgets/card_reveal.dart'
