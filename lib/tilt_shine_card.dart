@@ -50,3 +50,4 @@ export 'src/widgets/tilt_card.dart' show TiltCard;
 export 'src/widgets/tilt_scope.dart' show TiltFrame, TiltScope;
 export 'src/widgets/tilt_shine.dart' show TiltShine;
 export 'src/widgets/tilt_shine_card.dart' show TiltShineCard;
+export 'src/widgets/tilt_shine_group.dart' show TiltShineGroup;

@@ -46,12 +46,8 @@ double _opacity(WidgetTester tester) => tester
 
 /// A step that shows where it is through its x tilt.
 class _Ramp extends TiltAnimation {
-  const _Ramp(
-    Duration duration, {
-    super.repeat = false,
-    super.pauseOnInteraction,
-    super.delay,
-  }) : super(duration: duration);
+  const _Ramp(Duration duration, {super.delay})
+    : super(duration: duration, repeat: false);
 
   @override
   TiltPose poseAt(double t) => TiltPose(offset: Offset(t, 0));
@@ -474,7 +470,7 @@ void main() {
       final controller = TiltShineController();
       await tester.pumpWidget(_app(_card(controller: controller)));
       var done = false;
-      controller
+      final played = controller
           .play(
             const TiltAnimation.sequence([
               TiltAnimation.celebrate(duration: Duration(seconds: 1)),
@@ -486,6 +482,7 @@ void main() {
       expect(done, isFalse);
       await _pumpFor(tester, 200);
       expect(done, isTrue);
+      await played;
       expect(controller.frame.tilt.distance, closeTo(0, 1e-6));
       await tester.pumpAndSettle();
     });
