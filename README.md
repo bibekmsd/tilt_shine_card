@@ -443,18 +443,38 @@ CardReveal(
 ```
 
 **`showCardInspector`** opens a card over the whole screen, to turn freely
-and zoom. `CardInspector` is the same as a widget.
+and zoom. `CardInspector` is the same as a widget. Drag to turn, pinch or
+scroll to zoom, drag with two fingers to move a zoomed card, double-tap to
+zoom in and out. A zoomed card can be moved until its edge reaches the middle
+of the screen, so it never gets lost. The arrow keys turn it, `+` and `-`
+zoom, `0` resets and Escape closes.
 
 ```dart
 showCardInspector(
   context,
-  builder: (context, controller) => SizedBox(
-    width: 300,
-    height: 420,
-    child: TiltShineCard(controller: controller, child: const MyCustomCard()),
+  maxZoom: 6,
+  doubleTapZoom: 3,
+  overlayBuilder: (context, controller) => SafeArea(
+    child: Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        child: TextButton(
+          onPressed: controller.reset,
+          child: Text('${(controller.zoom * 100).round()} %'),
+        ),
+      ),
+    ),
   ),
+  builder: (context, controller) =>
+      TiltShineCard(controller: controller, child: const MyCard()),
 );
 ```
+
+A `CardInspectorController` zooms (`zoomTo`), moves (`panTo`) and resets the
+view from code, and tells its listeners when it changes. `enableZoom`,
+`enablePan`, `enableRotation` and `direction` limit what the user can do, and
+`backgroundBuilder` draws what lies behind the card. The `CardInspector`
+widget takes no keyboard focus unless you set `focusable`.
 
 ## Accessibility and keyboard
 
@@ -567,7 +587,7 @@ shadow, with transparent padding so rotated corners are not cut off.
 final Uint8List png = await controller.capturePng(pixelRatio: 3);
 ```
 
-To share, or record animated GIFs, use
+To share, or record animated GIFs and MP4 videos, use
 [`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export).
 Or pass the bytes to [`share_plus`](https://pub.dev/packages/share_plus)
 yourself:
@@ -592,6 +612,81 @@ SensorTilt(
 
 You can also feed your own readings to
 `controller.setTilt(tilt, animate: false, source: TiltSource.sensor)`.
+
+## Share a card as a link
+
+An image or a GIF shows a card; a link can open one that the recipient turns
+themselves. Widgets cannot be sent, so describe the card with data:
+
+```dart
+const card = PortableCard(
+  size: Size(320, 200),
+  shine: ShineConfig.gold(),
+  edge: EdgeConfig(thickness: 5, color: Color(0xFFB8860B)),
+  front: PortableFace(
+    fill: PortableFill([Color(0xFF1B2433), Color(0xFF3A4A6B)], angle: 45),
+    elements: [
+      PortableShape(
+        PortableOutline.star,
+        rect: Rect.fromLTWH(24, 24, 36, 36),
+        fill: PortableFill([Color(0xFFFFD54F)]),
+      ),
+      PortableText(
+        'Ada Lovelace',
+        rect: Rect.fromLTWH(24, 140, 272, 36),
+        size: 26,
+        weight: FontWeight.w700,
+        depth: 12,
+      ),
+    ],
+  ),
+  back: PortableFace(elements: [PortableText('Member since 1843')]),
+);
+
+final link = card.toLink(Uri.parse('https://example.com/card'));
+```
+
+and show it on the other side:
+
+```dart
+try {
+  return PortableCardView(card: PortableCard.fromLink(uri));
+} on FormatException {
+  return const Text('This link has no card.');
+}
+```
+
+The package hosts nothing and opens no links. You need a web page, or a deep
+link into your app, that shows the view. The card itself is in the link, after
+the `#`, which browsers do not send to the server; everyone who has the link
+can read it. A simple card makes a link of 500 to 1500 characters.
+`toJson` and `fromJson` give the same data as JSON.
+
+To open the card the way it stands now, add its pose:
+
+```dart
+card.copyWith(pose: controller.snapshot()).toLink(base);
+```
+
+**Pictures** load only through your `imageBuilder`. A link can come from
+anyone and name any address, so check it:
+
+```dart
+PortableCardView(
+  card: card,
+  imageBuilder: (context, image) => image.uri.host == 'cdn.example.com'
+      ? PortableCardView.networkImage(context, image)
+      : null,
+)
+```
+
+**Your own elements**: put a `PortableCustom('qr', data: {...})` on the card
+and build it in `elementBuilder`. Without a builder it shows nothing.
+
+`fromJson` and `fromLink` are safe for data you do not trust: they limit its
+size, move numbers into range, accept `https` pictures only and throw nothing
+but a `FormatException`. `toJson` and `toLink` throw an `UnsupportedError` for
+what cannot be sent, such as `ShineConfig.custom` and `ShineConfig.textured`.
 
 ## Performance: many cards in a grid
 
@@ -632,7 +727,7 @@ The core has no dependencies. Add only what you need:
 | Package | Adds |
 | --- | --- |
 | [`tilt_shine_card_sensors`](https://pub.dev/packages/tilt_shine_card_sensors) | Gyroscope and accelerometer tilt |
-| [`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export) | Animated GIF and APNG export, `shareImage()` and `shareGif()` |
+| [`tilt_shine_card_export`](https://pub.dev/packages/tilt_shine_card_export) | Animated GIF, APNG and MP4 export (MP4 needs an [encoder package](https://pub.dev/packages/tilt_shine_card_export#mp4-video)), `shareImage()` and `shareGif()` |
 
 ## Example
 
