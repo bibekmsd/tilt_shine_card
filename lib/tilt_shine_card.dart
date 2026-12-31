@@ -38,6 +38,7 @@ export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
 export 'src/models/card_snapshot.dart' show CardSnapshot;
 export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
 export 'src/models/environment_map.dart' show EnvironmentKind, EnvironmentMap;
+export 'src/models/keyboard_rotation.dart' show KeyboardRotation;
 export 'src/models/light_config.dart' show CardLight, LightConfig;
 export 'src/models/material_maps.dart' show MaterialMaps;
 export 'src/models/refraction_config.dart' show RefractionConfig;

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../models/card_snapshot.dart';
 import '../models/tilt_animation.dart';
 import '../utils/card_capture.dart';
 import '../utils/tilt_math.dart';
@@ -28,6 +30,9 @@ enum TiltSource {
 /// Not exported: the card connects with [attachTiltHost] and
 /// [detachTiltHost], which are not part of the public API either.
 abstract interface class TiltControllerHost {
+  /// Whether this card is on the screen's tree and set up with [controller].
+  bool usesController(TiltShineController controller);
+
   /// Current displayed tilt.
   Offset get currentTilt;
 
@@ -78,6 +83,22 @@ abstract interface class TiltControllerHost {
   /// Ends an animation started with [playAnimation], if one is running.
   void stopPlaying();
 
+  /// How far the card's own animation is through its current run, or `null`
+  /// if it is not running.
+  double? get animationProgress;
+
+  /// Lets the card's own animation start at [progress] as soon as it can.
+  /// Called while the card attaches.
+  void startAnimationAt(double progress);
+
+  /// Moves the card to [snapshot]. Completes when it is there or something
+  /// else has moved it.
+  Future<void> restoreSnapshot(
+    CardSnapshot snapshot, {
+    required Duration duration,
+    required Curve curve,
+  });
+
   /// Called when the controller is frozen or unfrozen.
   void handleFreezeChanged(bool frozen, {required bool reset});
 
@@ -119,7 +140,10 @@ class TiltShineController extends ChangeNotifier {
   bool _frozen = false;
   double _spin = 0;
   double _spinX = 0;
+  // Given to [restore] before a card attached.
+  double? _pendingProgress;
   bool _attaching = false;
+  bool _disposed = false;
 
   /// Whether a card is currently using this controller.
   bool get isAttached => _host != null;
@@ -363,6 +387,68 @@ class TiltShineController extends ChangeNotifier {
   }) =>
       setTilt(Offset.zero, animate: animate, duration: duration, curve: curve);
 
+  /// Where the card is now, to be put back with [restore], stored or sent.
+  ///
+  /// It holds the [tilt], [spin], [spinX], whether the card [isFrozen], and
+  /// how far the card's own [TiltAnimation] is, but not one started with
+  /// [play]. A frozen card has no running animation.
+  ///
+  /// Of an endless [TiltAnimation.sequence] or [TiltAnimation.parallel], the
+  /// progress says where in its loop the card is, so [restore] does not play
+  /// the introduction again. If it loops several animations of different
+  /// lengths at once, how they were lined up is not kept.
+  CardSnapshot snapshot() => CardSnapshot(
+    tilt: tilt,
+    spin: spin,
+    spinX: spinX,
+    frozen: _frozen,
+    animationProgress: _host == null
+        ? _pendingProgress
+        : _host!.animationProgress,
+  );
+
+  /// Moves the card back to where it was when [snapshot] was taken, turning
+  /// it the shortest way, and freezes or unfreezes it like it was then.
+  ///
+  /// If the snapshot has a [CardSnapshot.animationProgress], the card's own
+  /// animation goes on from that point; otherwise a running animation is left
+  /// as it is. The card's [TiltConfig.axis] applies as for [setTilt].
+  ///
+  /// Completes when the card is there, or when something else moves it
+  /// before, such as the user or another call. Without an attached card, the
+  /// snapshot is stored and applied when one attaches, and this completes at
+  /// once.
+  Future<void> restore(
+    CardSnapshot snapshot, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 600),
+    Curve curve = Curves.easeInOutCubic,
+  }) {
+    final host = _host;
+    if (host == null) {
+      _tilt = TiltMath.clampTilt(snapshot.tilt);
+      _pendingAngles = null;
+      _spin = snapshot.spin;
+      _spinX = snapshot.spinX;
+      _frozen = snapshot.frozen;
+      _pendingProgress = snapshot.frozen ? null : snapshot.animationProgress;
+      notifyListeners();
+      return Future.value();
+    }
+    final changed = snapshot.frozen != _frozen;
+    if (changed) {
+      _frozen = snapshot.frozen;
+      host.handleFreezeChanged(_frozen, reset: false);
+    }
+    final done = host.restoreSnapshot(
+      snapshot,
+      duration: animate ? duration : Duration.zero,
+      curve: curve,
+    );
+    if (changed) notifyListeners();
+    return done;
+  }
+
   /// Stops reacting to touch and mouse input and pauses the card's
   /// animation, keeping the current angle or moving to [at] if given.
   void freeze([Offset? at]) {
@@ -388,15 +474,44 @@ class TiltShineController extends ChangeNotifier {
   /// Captures the card, in its current perspective, as an image.
   ///
   /// [padding] adds transparent space around the card so rotated corners and
-  /// shadows are not cut off; by default it is sized for you. The caller
-  /// owns the returned image and must dispose it.
+  /// shadows are not cut off. By default there is enough on every side for
+  /// all that the card paints at its current angle, the same on opposite
+  /// sides, so the card is in the middle of the image. What the child paints
+  /// outside its own bounds is not counted.
+  ///
+  /// The default can differ between angles. For pictures that belong
+  /// together, such as the frames of an animation, pass a [padding] or
+  /// [freeze] the card first: all default captures of a frozen card have the
+  /// size of the first, with room for the card, though not for the faintest
+  /// rim of its shadow, at every angle.
+  ///
+  /// Throws an [ArgumentError] unless [pixelRatio] is positive and
+  /// [padding] is not negative, both finite. The caller owns the returned
+  /// image and must dispose it.
   Future<ui.Image> captureImage({double pixelRatio = 3, EdgeInsets? padding}) {
+    if (!(pixelRatio > 0 && pixelRatio.isFinite)) {
+      throw ArgumentError.value(
+        pixelRatio,
+        'pixelRatio',
+        'must be positive and finite',
+      );
+    }
+    if (padding != null && !(padding.isNonNegative && _isFinite(padding))) {
+      throw ArgumentError.value(
+        padding,
+        'padding',
+        'must be finite and not negative',
+      );
+    }
     final host = _host;
     if (host == null) {
       throw StateError('TiltShineController is not attached to a card.');
     }
     return host.captureImage(pixelRatio: pixelRatio, padding: padding);
   }
+
+  static bool _isFinite(EdgeInsets p) =>
+      (p.left + p.top + p.right + p.bottom).isFinite;
 
   /// Captures the card, in its current perspective, as PNG bytes. Pass the
   /// bytes to a package such as `share_plus` to share them, or write them to
@@ -410,11 +525,16 @@ class TiltShineController extends ChangeNotifier {
   }
 
   void _attach(TiltControllerHost host) {
-    assert(
-      _host == null || identical(_host, host),
-      'A TiltShineController can only be used by one card at a time.',
-    );
-    if (identical(_host, host)) return;
+    final previous = _host;
+    if (identical(previous, host)) return;
+    if (previous != null) {
+      // Often fine: a card is created before the one it replaces is disposed,
+      // and two cards that swap controllers do so one after the other. So the
+      // newest card gets the controller, along with where the last one was,
+      // and whether both keep it is checked when the tree is complete.
+      _detach(previous);
+      _checkOwner(previous, StackTrace.current);
+    }
     _host = host;
     _attaching = true;
     try {
@@ -428,6 +548,9 @@ class TiltShineController extends ChangeNotifier {
               maxAngle: host.maxAngle,
             );
       _pendingAngles = null;
+      final progress = _pendingProgress;
+      _pendingProgress = null;
+      if (progress != null) host.startAnimationAt(progress);
       host
         ..animateTiltTo(
           tilt,
@@ -443,7 +566,37 @@ class TiltShineController extends ChangeNotifier {
     }
   }
 
+  /// Reports an error if [previous], which has just lost this controller to
+  /// another card, still uses it once the current build is over.
+  ///
+  /// Reported rather than thrown: by now both cards are built, and an
+  /// exception here could neither undo that nor be caught by anyone.
+  void _checkOwner(TiltControllerHost previous, StackTrace stack) {
+    scheduleMicrotask(() {
+      final host = _host;
+      if (host == null ||
+          identical(host, previous) ||
+          !previous.usesController(this)) {
+        return;
+      }
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: StateError(
+            'A TiltShineController can only be used by one card at a time, '
+            'but two TiltShineCards have the same one. It now controls only '
+            'the card that was built last. Give each card its own controller.',
+          ),
+          stack: stack,
+          library: 'tilt_shine_card',
+          context: ErrorDescription('while attaching a card to a controller'),
+        ),
+      );
+    });
+  }
+
   void _hostChanged() {
+    // The card may outlive its controller by a moment.
+    if (_disposed && _host == null) return;
     // Attaching only moves the stored state onto the card, so the values
     // the controller reports do not change; notifying could also land
     // mid-build, from the card's initState or didUpdateWidget.
@@ -457,6 +610,14 @@ class TiltShineController extends ChangeNotifier {
     _spin = host.currentSpin;
     _spinX = host.currentSpinX;
     _host = null;
+  }
+
+  @override
+  void dispose() {
+    final host = _host;
+    if (host != null) _detach(host);
+    _disposed = true;
+    super.dispose();
   }
 }
 

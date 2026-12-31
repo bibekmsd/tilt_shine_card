@@ -708,6 +708,7 @@ class ShineConfig {
   /// Giving an [effect] or [layers] without a [type] makes the copy
   /// [ShineType.custom], and each replaces the other. Changing [type] to
   /// anything else drops both, and the [maps], [environment] and [hologram].
+  /// [clearMaps] drops only the [maps]; it wins over them.
   ShineConfig copyWith({
     ShineType? type,
     double? intensity,
@@ -721,6 +722,7 @@ class ShineConfig {
     bool? alwaysVisible,
     ShineEffect Function()? effect,
     MaterialMaps? maps,
+    bool clearMaps = false,
     EnvironmentMap? environment,
     SecurityHologram? hologram,
     List<ShineConfig>? layers,
@@ -742,7 +744,9 @@ class ShineConfig {
       useShader: useShader ?? this.useShader,
       alwaysVisible: alwaysVisible ?? this.alwaysVisible,
       effect: custom && newLayers == null ? (effect ?? this.effect) : null,
-      maps: custom && newLayers == null ? (maps ?? this.maps) : null,
+      maps: custom && newLayers == null && !clearMaps
+          ? (maps ?? this.maps)
+          : null,
       environment: custom && newLayers == null
           ? (environment ?? this.environment)
           : null,

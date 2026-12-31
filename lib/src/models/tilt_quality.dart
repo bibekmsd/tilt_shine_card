@@ -12,6 +12,7 @@ enum TiltQuality {
 
   /// Starts at [high] and steps down to [medium] and [low] while the app
   /// misses its frame budget on the raster thread, then back up once there
-  /// is room to spare. All adaptive cards share one measurement and level.
+  /// is room to spare. All adaptive cards share one measurement and level,
+  /// which starts over when the last of them is gone.
   adaptive,
 }

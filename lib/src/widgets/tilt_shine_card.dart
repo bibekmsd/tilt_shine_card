@@ -12,7 +12,9 @@ import 'package:flutter/widgets.dart';
 import '../controllers/tilt_controller.dart';
 import '../models/bend_config.dart';
 import '../models/card_events.dart';
+import '../models/card_snapshot.dart';
 import '../models/edge_config.dart';
+import '../models/keyboard_rotation.dart';
 import '../models/light_config.dart';
 import '../models/refraction_config.dart';
 import '../models/shadow_config.dart';
@@ -81,7 +83,8 @@ import 'tilt_shine_group.dart';
 ///
 /// With a [back], assistive technologies get a "Flip card" action (see
 /// [flipActionLabel]). Set [focusable] to let keyboard users focus the card
-/// and flip it with Enter or Space.
+/// and flip it with Enter or Space, and [keyboardRotation] to let them turn
+/// it with the arrow keys.
 class TiltShineCard extends StatefulWidget {
   /// Creates an interactive card.
   const TiltShineCard({
@@ -103,6 +106,7 @@ class TiltShineCard extends StatefulWidget {
     this.focusable = false,
     this.focusNode,
     this.autofocus = false,
+    this.keyboardRotation,
     this.backShine,
     this.light,
     this.shape,
@@ -194,6 +198,14 @@ class TiltShineCard extends StatefulWidget {
 
   /// Whether the card requests focus when first built, if [focusable].
   final bool autofocus;
+
+  /// Lets the arrow keys tilt the card, or spin it if it has a [spin], while
+  /// it has the focus. Needs [focusable]. See [KeyboardRotation] for the
+  /// keys.
+  ///
+  /// Off by default, as focused cards then keep the arrow keys from moving
+  /// the focus or scrolling a list.
+  final KeyboardRotation? keyboardRotation;
 
   /// The light effect while the back of the card shows. `null` uses [shine]
   /// on both sides.
@@ -296,8 +308,15 @@ class _TiltShineCardState extends State<TiltShineCard>
   // Set while the animation was started with the controller's `play`.
   Completer<void>? _played;
   bool _fadesIn = false;
+  // Whether everything but the animation's angles fades in, after a restored
+  // snapshot has already brought the card to those.
+  bool _easesIn = false;
+  // Where a restored snapshot wants the widget's animation to start.
+  double? _startProgress;
+  // Set while a snapshot is being restored whose animation follows.
+  Object? _restoring;
   // Where in the animation its clock is at 0: after the introduction, once
-  // that has been shown.
+  // that has been shown, or where a restored snapshot was.
   Duration _poseStart = Duration.zero;
   bool _introShown = false;
   // Whether an interaction could stop the animation at the last tick.
@@ -316,6 +335,14 @@ class _TiltShineCardState extends State<TiltShineCard>
   bool _snapping = false;
   late CardSide _lastSide;
   late TiltFrame _lastFrame;
+
+  // Whether the arrow keys have turned the card since it was last at rest.
+  bool _keyed = false;
+  // The spin that an arrow key is moving, and to where.
+  (AnimationController, double)? _keyedSpin;
+
+  // The room around captures of a frozen card, and what it was made for.
+  (EdgeInsets, Object)? _frozenPadding;
 
   // The group of linked cards this one is in, and whether the user has hold
   // of the card it follows there.
@@ -425,6 +452,7 @@ class _TiltShineCardState extends State<TiltShineCard>
       // One started with `play` finishes first.
       if (_played == null) _stopAnimation();
     }
+    if (widget.keyboardRotation == null) _keyed = false;
     _wasReduced = _reduceMotion;
     if (_wasReduced) _stopAnimation();
     _resumeAnimation(fadeIn: oldWidget.animation == widget.animation);
@@ -457,6 +485,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (mounted) setState(() {});
   }
 
+  /// The quality in use, never [TiltQuality.adaptive].
   TiltQuality get _quality => widget.quality == TiltQuality.adaptive
       ? AdaptiveQuality.instance.value
       : widget.quality;
@@ -539,22 +568,22 @@ class _TiltShineCardState extends State<TiltShineCard>
     });
   }
 
-  void _animateTo(Offset target, Duration duration, Curve curve) {
+  /// The future is cancelled when something else moves the tilt.
+  TickerFuture _animateTo(Offset target, Duration duration, Curve curve) {
     _motion.stop();
     _springClock.stop();
     _spring = null;
     if (duration == Duration.zero) {
       _from = _to = target;
       _tilt.value = target;
-      return;
+      return TickerFuture.complete();
     }
     _unsettled = true;
     _from = _tilt.value;
     _to = target;
     _curve = curve;
-    _motion
-      ..duration = duration
-      ..forward(from: 0);
+    _motion.duration = duration;
+    return _motion.forward(from: 0);
   }
 
   /// Moves the card back to flat after release.
@@ -663,25 +692,47 @@ class _TiltShineCardState extends State<TiltShineCard>
   /// fades back in.
   static const Duration _resumeDelay = Duration(milliseconds: 500);
 
+  /// Whether nothing speaks against the widget's animation running from the
+  /// time [start] into it.
+  bool _mayAnimateFrom(Duration start) {
+    final animation = widget.animation;
+    return animation != null &&
+        !_frozen &&
+        !_reduceMotion &&
+        !(_held && animation.pausesAt(start));
+  }
+
   /// Starts the widget's animation if nothing speaks against it.
-  void _resumeAnimation({bool fadeIn = true}) {
+  ///
+  /// If a snapshot said where, it starts there at once. With [easeIn], the
+  /// card already has the angles of that point, and the rest fades in.
+  void _resumeAnimation({bool fadeIn = true, bool easeIn = false}) {
     final animation = widget.animation;
     if (animation == null ||
         _animating ||
-        _frozen ||
-        _reduceMotion ||
-        _animationDone) {
+        _animationDone ||
+        _restoring != null) {
       return;
     }
-    final start = _introShown ? animation.introDuration : Duration.zero;
-    if (_held && animation.pausesAt(start)) return;
+    final at = _startProgress;
+    final start = at != null
+        ? _timeAt(animation, at)
+        : (_introShown ? animation.introDuration : Duration.zero);
+    if (!_mayAnimateFrom(start)) return;
+    _startProgress = null;
     if (!animation.repeat) _animationDone = true;
     _startAnimation(
       animation,
       once: !animation.repeat,
-      delay: fadeIn ? _resumeDelay : animation.delay,
-      fadeIn: animation.repeat && (_introShown || !fadesItselfIn(animation)),
+      delay: at != null
+          ? Duration.zero
+          : (fadeIn ? _resumeDelay : animation.delay),
+      fadeIn:
+          at == null &&
+          animation.repeat &&
+          (_introShown || !fadesItselfIn(animation)),
       from: start,
+      easeIn: easeIn,
     );
     _introShown = true;
   }
@@ -689,7 +740,7 @@ class _TiltShineCardState extends State<TiltShineCard>
   /// Whether the user has hold of the card, or of the one it follows in
   /// its group.
   bool get _held =>
-      _activePointer != null || _hovering || _spinning || _groupHeld;
+      _activePointer != null || _hovering || _spinning || _keyed || _groupHeld;
 
   void _startAnimation(
     TiltAnimation animation, {
@@ -697,6 +748,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     required Duration delay,
     required bool fadeIn,
     Duration from = Duration.zero,
+    bool easeIn = false,
   }) {
     _animation = animation;
     _animating = true;
@@ -706,10 +758,14 @@ class _TiltShineCardState extends State<TiltShineCard>
     _poseFade.value = 1;
     double seconds(Duration d) => d.inMicroseconds / 1e6;
     final start = -seconds(delay);
+    _easesIn = easeIn;
     _poseClock.value = start;
     _poseClock
         .animateWith(
-          _Clock(start, once ? seconds(animation.duration) : double.infinity),
+          _Clock(
+            start,
+            once ? seconds(animation.duration - from) : double.infinity,
+          ),
         )
         .then((_) {
           if (mounted) _onAnimationEnd();
@@ -821,20 +877,53 @@ class _TiltShineCardState extends State<TiltShineCard>
     played?.complete();
   }
 
+  /// How far the widget's [animation] is through its current run, from 0 to
+  /// 1. An introduction is only part of the first run: after that, the value
+  /// stays above the introduction's share, so that nothing which starts from
+  /// it plays the introduction again.
+  double _progressOf(TiltAnimation animation) {
+    final duration = animation.duration.inMicroseconds;
+    if (duration <= 0) return 1;
+    var time = _poseTime.inMicroseconds;
+    if (time > duration) {
+      final intro = animation.introDuration.inMicroseconds;
+      final loop = duration - intro;
+      time = animation.repeat && loop > 0
+          ? intro + (time - intro) % loop
+          : duration;
+    }
+    return time / duration;
+  }
+
+  /// The time into [animation] at which it has made [progress].
+  static Duration _timeAt(TiltAnimation animation, double progress) {
+    final time = animation.duration * progress;
+    final intro = animation.introDuration;
+    // Past the introduction, take the second round of the loop: during the
+    // first, the loop may still be fading in.
+    return animation.repeat && intro > Duration.zero && time > intro
+        ? time + animation.duration - intro
+        : time;
+  }
+
   /// What the animation adds to the card now. Once it has been stopped, its
   /// angles are part of the tilt and spin, and the rest fades out.
   TiltPose _pose() {
     final animation = _animation;
     if (animation == null || _poseFade.value == 0) return TiltPose.rest;
-    final elapsed = _poseClock.value;
     final pose = animation.poseAfter(_poseTime, once: _played != null);
+    final fadeIn = Curves.easeInOut.transform(
+      (_poseClock.value * 1000 / _fadeInDuration.inMilliseconds).clamp(
+        0.0,
+        1.0,
+      ),
+    );
     var weight = Curves.easeInOut.transform(_poseFade.value);
-    if (_fadesIn) {
-      final fadeIn = elapsed * 1000 / _fadeInDuration.inMilliseconds;
-      weight *= Curves.easeInOut.transform(fadeIn.clamp(0.0, 1.0));
-    }
+    if (_fadesIn) weight *= fadeIn;
+    final tiltWeight = weight;
+    if (_easesIn) weight *= fadeIn;
     return TiltPose(
-      tilt: _animating ? pose.tilt * weight : Offset.zero,
+      tilt: _animating ? pose.tilt * tiltWeight : Offset.zero,
       spin: _animating ? pose.spin : 0,
       spinX: _animating ? pose.spinX : 0,
       scale: 1 + (pose.scale - 1) * weight,
@@ -856,6 +945,10 @@ class _TiltShineCardState extends State<TiltShineCard>
     spinX: _spinX.value + pose.spinX,
     lighting: widget.light,
     lightOffset: pose.light,
+    scale: pose.scale,
+    offset: pose.offset,
+    opacity: pose.opacity,
+    sparkle: pose.sparkle,
   );
 
   // ---- Input ----
@@ -1015,7 +1108,153 @@ class _TiltShineCardState extends State<TiltShineCard>
     }
   }
 
+  static final Map<LogicalKeyboardKey, Offset> _arrows = {
+    LogicalKeyboardKey.arrowLeft: const Offset(-1, 0),
+    LogicalKeyboardKey.arrowRight: const Offset(1, 0),
+    LogicalKeyboardKey.arrowUp: const Offset(0, -1),
+    LogicalKeyboardKey.arrowDown: const Offset(0, 1),
+  };
+
+  /// Whether an arrow key toward [direction] spins the card.
+  bool _keySpins(Offset direction) => switch (widget.spin?.direction) {
+    null => false,
+    SpinDirection.horizontal => direction.dx != 0,
+    SpinDirection.vertical => direction.dy != 0,
+    SpinDirection.both => true,
+  };
+
+  /// Whether an arrow key toward [direction] has anything to do.
+  bool _keyTurns(Offset direction) =>
+      _keySpins(direction) ||
+      TiltMath.applyConfig(direction, widget.tilt) != Offset.zero;
+
+  /// Turns the card one step toward [direction], for an arrow key or an
+  /// accessibility action.
+  void _turn(Offset direction) {
+    final config = widget.keyboardRotation;
+    if (config == null || _frozen) return;
+    final duration = _reduceMotion ? Duration.zero : config.duration;
+    final wasAnimating = _animating;
+    _interruptAnimation();
+    final interrupted = wasAnimating && !_animating;
+    _keyed = true;
+    if (!_keySpins(direction)) {
+      final moving = _motion.isAnimating || _springClock.isAnimating;
+      final step = TiltMath.applyConfig(
+        direction * config.tiltStep,
+        widget.tilt,
+      );
+      final from = interrupted ? _restTilt : (moving ? _to : _tilt.value);
+      _group?.claim(this, GroupChannel.tilt);
+      _animateTo(TiltMath.clampTilt(from + step), duration, Curves.easeOut);
+      return;
+    }
+    final spin = direction.dx != 0 ? _spin : _spinX;
+    // While a key repeats, steps add up from where the last one is going.
+    final from = switch (_keyedSpin) {
+      (final keyed, final target)
+          when identical(keyed, spin) && spin.isAnimating =>
+        target,
+      _ => interrupted ? TiltMath.nearestFace(spin.value) : spin.value,
+    };
+    final target =
+        from +
+        (direction.dx + direction.dy) *
+            _spinRate(spin, widget.spin!).sign *
+            config.spinStep;
+    _animateSpin(spin, target, duration, Curves.easeOut);
+    _keyedSpin = (spin, target);
+  }
+
+  /// Brings the card back to its front, flat, for Escape, Home or an
+  /// accessibility action. Returns false if it is there.
+  bool _turnToFront() {
+    if (_frozen) return false;
+    final moving = _motion.isAnimating || _springClock.isAnimating;
+    final atRest =
+        (moving ? _to : _tilt.value) == Offset.zero &&
+        _spin.value % 360 == 0 &&
+        _spinX.value % 360 == 0;
+    if (atRest && !_keyed) return false;
+    _keyed = false;
+    _rest(level: true, face: 360, lead: true);
+    return true;
+  }
+
+  /// Moves the card to rest once the keys are done with it: flat if [level]
+  /// is set, and each spin to the nearest multiple of [face], if given. In a
+  /// group, the others come along with [lead]; otherwise the card may go back
+  /// to following them.
+  void _rest({required bool level, double? face, bool lead = false}) {
+    if (lead) _group?.claim(this, GroupChannel.tilt);
+    if (level && !_reduceMotion) {
+      _level();
+    } else if (!_rejoins(GroupChannel.tilt) && level) {
+      _group?.claim(this, GroupChannel.tilt, force: true);
+      _animateTo(Offset.zero, Duration.zero, Curves.linear);
+    }
+    if (face != null && (lead || !_rejoins(GroupChannel.spin))) {
+      for (final spin in [_spin, _spinX]) {
+        final target = (spin.value / face).roundToDouble() * face;
+        if (target == spin.value && !spin.isAnimating) continue;
+        _animateSpin(
+          spin,
+          target,
+          _reduceMotion ? Duration.zero : const Duration(milliseconds: 350),
+          Curves.easeOutCubic,
+        );
+      }
+    }
+    _resumeAnimation();
+  }
+
+  bool _onTurnKey(FocusNode node, KeyEvent event) {
+    // Not for keys on their way up from something inside the card, such as a
+    // text field, that has not used them yet.
+    if (widget.keyboardRotation == null ||
+        event is KeyUpEvent ||
+        _frozen ||
+        !node.hasPrimaryFocus) {
+      return false;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return false;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.home) {
+      return _turnToFront();
+    }
+    final direction = _arrows[key];
+    if (direction == null || !_keyTurns(direction)) return false;
+    _turn(direction);
+    return true;
+  }
+
+  Map<CustomSemanticsAction, VoidCallback>? get _semanticsActions {
+    final keys = widget.keyboardRotation;
+    if (widget.back == null && keys == null) return null;
+    return {
+      if (widget.back != null)
+        CustomSemanticsAction(label: widget.flipActionLabel): _flip,
+      if (keys != null) ...{
+        for (final (label, direction) in [
+          (keys.leftLabel, const Offset(-1, 0)),
+          (keys.rightLabel, const Offset(1, 0)),
+          (keys.upLabel, const Offset(0, -1)),
+          (keys.downLabel, const Offset(0, 1)),
+        ])
+          if (_keyTurns(direction))
+            CustomSemanticsAction(label: label): () => _turn(direction),
+        CustomSemanticsAction(label: keys.resetLabel): _turnToFront,
+      },
+    };
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_onTurnKey(node, event)) return KeyEventResult.handled;
     if (widget.back == null || event is! KeyDownEvent) {
       return KeyEventResult.ignored;
     }
@@ -1036,6 +1275,13 @@ class _TiltShineCardState extends State<TiltShineCard>
     } else if (!_hovering && _activePointer == null && !_groupLit) {
       _presence.reverse();
     }
+    if (focused || !_keyed) return;
+    _keyed = false;
+    if (_frozen || _activePointer != null || _spinning) return;
+    _rest(
+      level: widget.tilt.resetOnRelease && !_hovering,
+      face: widget.spin?.snapToFace ?? false ? 180 : null,
+    );
   }
 
   // ---- Spin ----
@@ -1044,6 +1290,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (_frozen) return;
     _interruptAnimation(settle: false);
     _dragged = spin;
+    _keyedSpin = null;
     _spun = _unsettled = true;
     _snapping = false;
     _group
@@ -1155,25 +1402,28 @@ class _TiltShineCardState extends State<TiltShineCard>
     required Curve curve,
   }) => _animateSpin(_spinX, degrees, duration, curve);
 
-  void _animateSpin(
+  /// The future is cancelled when something else moves [spin].
+  TickerFuture _animateSpin(
     AnimationController spin,
     double degrees,
     Duration duration,
     Curve curve,
   ) {
     _snapping = false;
+    _keyedSpin = null;
     _group?.claim(this, GroupChannel.spin, force: true);
     if (duration == Duration.zero) {
       spin.value = degrees;
-      return;
+      return TickerFuture.complete();
     }
     _spun = _unsettled = true;
-    spin.animateTo(degrees, duration: duration, curve: curve);
+    return spin.animateTo(degrees, duration: duration, curve: curve);
   }
 
   @override
   Future<void> playAnimation(TiltAnimation animation) {
     if (_frozen || _reduceMotion) return Future.value();
+    _dropRestoredAnimation();
     _stopAnimation();
     final played = _played = Completer<void>();
     _startAnimation(
@@ -1190,6 +1440,155 @@ class _TiltShineCardState extends State<TiltShineCard>
     if (_played == null) return;
     _stopAnimation();
     _resumeAnimation();
+  }
+
+  // ---- Snapshots ----
+
+  @override
+  bool usesController(TiltShineController controller) =>
+      mounted && identical(widget.controller, controller);
+
+  @override
+  double? get animationProgress {
+    final animation = _animation;
+    if (animation == null || !_animating || _played != null) return null;
+    return _progressOf(animation);
+  }
+
+  @override
+  void startAnimationAt(double progress) {
+    _dropRestoredAnimation();
+    _keyed = false;
+    _stopAnimation(fade: false, settle: false);
+    _animationDone = false;
+    // The card resumes its animation at the end of the update it is in.
+    _startProgress = progress.clamp(0.0, 1.0);
+  }
+
+  /// Forgets the animation that a snapshot being restored would go on with.
+  void _dropRestoredAnimation() {
+    _restoring = null;
+    _startProgress = null;
+  }
+
+  @override
+  Future<void> restoreSnapshot(
+    CardSnapshot snapshot, {
+    required Duration duration,
+    required Curve curve,
+  }) {
+    _dropRestoredAnimation();
+    _keyed = false;
+    final progress = snapshot.animationProgress?.clamp(0.0, 1.0);
+    final animation = widget.animation;
+    final start = progress == null || animation == null
+        ? Duration.zero
+        : _timeAt(animation, progress);
+    final resumes = progress != null && _mayAnimateFrom(start);
+    final tilt = _onAxis(TiltMath.clampTilt(snapshot.tilt));
+    if (resumes) {
+      _stopAnimation(fade: duration > Duration.zero, settle: false);
+      _startProgress = progress;
+      _animationDone = false;
+      if (duration == Duration.zero) {
+        _handOver(tilt, snapshot, easeIn: false);
+        return Future.value();
+      }
+    }
+    // Without a jump at the end, the card moves to where the animation will
+    // have it.
+    final pose = resumes ? widget.animation!.poseAfter(start) : TiltPose.rest;
+    final target = pose.tilt == Offset.zero
+        ? tilt
+        : TiltMath.clampTilt(tilt + pose.tilt);
+    _group?.claim(this, GroupChannel.tilt, force: true);
+    final moves = [
+      if (_tilt.value != target || _motion.isAnimating || _spring != null)
+        _animateTo(target, duration, curve),
+      for (final (spin, to) in [
+        (_spin, snapshot.spin + pose.spin),
+        (_spinX, snapshot.spinX + pose.spinX),
+      ])
+        if (spin.value != to || spin.isAnimating)
+          _restoreSpin(spin, to, duration, curve),
+    ];
+    var interrupted = false;
+    final moved = Future.wait<void>([
+      for (final move in moves)
+        move.orCancel.then<void>(
+          (_) {},
+          onError: (Object _) => interrupted = true,
+        ),
+    ]);
+    if (!resumes) return moved;
+    final restoring = _restoring = Object();
+    return moved.then((_) {
+      if (!mounted || !identical(_restoring, restoring)) return;
+      _restoring = null;
+      if (!interrupted && _mayAnimateFrom(start)) {
+        _handOver(tilt, snapshot, easeIn: true);
+        return;
+      }
+      _startProgress = null;
+      // Whatever has arrived must not stay where only the animation would
+      // have had it, such as between two faces.
+      if (_tilt.value == target &&
+          target != tilt &&
+          !_rejoins(GroupChannel.tilt)) {
+        _animateTo(tilt, widget.tilt.resetDuration, widget.tilt.resetCurve);
+      }
+      for (final (spin, shown, base) in [
+        (_spin, snapshot.spin + pose.spin, snapshot.spin),
+        (_spinX, snapshot.spinX + pose.spinX, snapshot.spinX),
+      ]) {
+        if (spin.value != shown || spin.isAnimating || shown == base) continue;
+        if (_rejoins(GroupChannel.spin)) break;
+        _restoreSpin(
+          spin,
+          base,
+          const Duration(milliseconds: 350),
+          Curves.easeOutCubic,
+        );
+      }
+      _resumeAnimation();
+    });
+  }
+
+  /// Turns [spin] to [degrees], dropping whole turns in between.
+  TickerFuture _restoreSpin(
+    AnimationController spin,
+    double degrees,
+    Duration duration,
+    Curve curve,
+  ) {
+    final turns = ((degrees - spin.value) / 360).roundToDouble();
+    if (turns != 0 && duration > Duration.zero) {
+      _quietly(() => spin.value += turns * 360);
+    }
+    return _animateSpin(spin, degrees, duration, curve);
+  }
+
+  /// Puts the card at [snapshot] and starts its animation from there, in one
+  /// step for listeners.
+  void _handOver(Offset tilt, CardSnapshot snapshot, {required bool easeIn}) =>
+      _quietly(() {
+        _group?.claim(this, GroupChannel.tilt, force: true);
+        // What the animation adds is not for the group.
+        for (final channel in GroupChannel.values) {
+          _group?.drift(this, channel, moving: true);
+        }
+        _animateTo(tilt, Duration.zero, Curves.linear);
+        _animateSpin(_spin, snapshot.spin, Duration.zero, Curves.linear);
+        _animateSpin(_spinX, snapshot.spinX, Duration.zero, Curves.linear);
+        _resumeAnimation(easeIn: easeIn);
+      });
+
+  /// Runs [change] without telling listeners before it is complete.
+  void _quietly(VoidCallback change) {
+    final updating = _updating;
+    _updating = true;
+    change();
+    _updating = updating;
   }
 
   @override
@@ -1209,11 +1608,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     required TiltSource source,
   }) {
     final config = widget.tilt;
-    var t = switch (config.axis) {
-      TiltAxis.both => tilt,
-      TiltAxis.horizontal => Offset(tilt.dx, 0),
-      TiltAxis.vertical => Offset(0, tilt.dy),
-    };
+    var t = _onAxis(tilt);
     if (source == TiltSource.sensor) {
       // Sensors are input, like touch.
       if (_frozen || _spinning || _reduceMotion) return;
@@ -1224,9 +1619,18 @@ class _TiltShineCardState extends State<TiltShineCard>
     _animateTo(t, duration, curve);
   }
 
+  Offset _onAxis(Offset tilt) => switch (widget.tilt.axis) {
+    TiltAxis.both => tilt,
+    TiltAxis.horizontal => Offset(tilt.dx, 0),
+    TiltAxis.vertical => Offset(0, tilt.dy),
+  };
+
   @override
   void handleFreezeChanged(bool frozen, {required bool reset}) {
+    _frozenPadding = null;
     if (frozen) {
+      _dropRestoredAnimation();
+      _keyed = false;
       _group?.frozen(this);
       _stopAnimation(fade: false, settle: false);
       _activePointer = null;
@@ -1258,11 +1662,172 @@ class _TiltShineCardState extends State<TiltShineCard>
     }
     return boundary.capture(
       pixelRatio: pixelRatio,
-      padding: padding ?? _defaultCapturePadding(boundary.size),
+      padding: padding,
+      measurePadding: _defaultCapturePadding,
     );
   }
 
+  /// Room for everything the card paints in its current pose.
+  ///
+  /// At least [_reservedPadding], so that captures only grow where something
+  /// would be cut off. Equal on opposite sides, as `tilt_shine_card_export`
+  /// centers the card by its image.
   EdgeInsets _defaultCapturePadding(Size size) {
+    if (!_frozen) return _paddingFor(size, allAngles: false);
+    // Recorders freeze the card and capture it at one angle after another.
+    // Their frames must have the same size.
+    final key = (
+      size,
+      widget.tilt,
+      widget.edge,
+      widget.shadow,
+      widget.shape,
+      widget.bend,
+    );
+    final last = _frozenPadding;
+    if (last != null && last.$2 == key) return last.$1;
+    final padding = _paddingFor(size, allAngles: true);
+    _frozenPadding = (padding, key);
+    return padding;
+  }
+
+  /// How far the sides of a bent card can be from its plane: now, or with
+  /// [allAngles] as it turns.
+  double _bendDepth(Size size, TiltFrame frame, {required bool allAngles}) {
+    final bend = widget.bend;
+    final thickness = widget.edge?.thickness ?? 0;
+    // Those cards are rigid.
+    if (bend == null || thickness > 0 || widget.refraction != null) return 0;
+    final amount = !allAngles
+        ? bend.amountFor(frame).abs()
+        : bend.animation != null
+        ? 1.0
+        : math.min(1.0, bend.amount.abs() + bend.followTilt.abs());
+    if (amount == 0) return 0;
+    final angle = amount * bend.maxAngle * math.pi / 180;
+    final direction = bend.angle * math.pi / 180;
+    final along =
+        size.width / 2 * math.cos(direction).abs() +
+        size.height / 2 * math.sin(direction).abs();
+    return along * (1 - math.cos(angle)) / angle;
+  }
+
+  EdgeInsets _paddingFor(Size size, {required bool allAngles}) {
+    final config = widget.tilt;
+    final pose = _pose();
+    final frame = _frameWith(pose);
+    final transform = _transformFor(frame, pose);
+    final thick = math.max(0.0, widget.edge?.thickness ?? 0) / 2;
+    final bend = _bendDepth(size, frame, allAngles: allAngles);
+    // How far the card reaches in front of and behind its plane.
+    final half = thick + bend;
+    final shape = widget.shape;
+    var outline = Offset.zero & size;
+    if (shape != null) {
+      // A shape may reach out of its rectangle.
+      outline = outline.expandToInclude(
+        shape
+            .getOuterPath(
+              outline,
+              textDirection: Directionality.maybeOf(context),
+            )
+            .getBounds(),
+      );
+    }
+
+    Rect? shadow;
+    if (widget.shadow != null) {
+      final box = _boxShadow(frame);
+      // A blur fades out over three standard deviations.
+      final blur = box.blurRadius > 0 ? 3 * box.blurSigma : 0.0;
+      shadow = outline.shift(box.offset).inflate(box.spreadRadius + blur);
+    }
+
+    final flatRoom = shadow == null
+        ? 0.0
+        : [
+            -shadow.left,
+            -shadow.top,
+            shadow.right - size.width,
+            shadow.bottom - size.height,
+          ].reduce(math.max);
+    final extent = CardExtent(
+      size,
+      pivot: config.pivot,
+      limit:
+          size.longestSide +
+          math.max(0.0, flatRoom) * pose.scale +
+          half * 2 +
+          pose.offset.distance,
+    );
+    for (final z in half > 0 ? [-half, half] : const [0.0]) {
+      extent.add(outline, transform, z: z, offset: pose.offset);
+    }
+    if (shadow != null) {
+      final z = frame.showsBack ? -half : half;
+      extent.add(shadow, transform, z: z, offset: pose.offset);
+      // The shadow of a bent card curves with it.
+      if (bend > 0) {
+        extent.add(shadow, transform, z: -z, offset: pose.offset);
+      }
+    }
+    if (pose.sparkle > 0 && pose.sparkle < 1) {
+      final stars = SparklePainter.overflow(size);
+      extent.addFlat(
+        EdgeInsets.symmetric(
+          horizontal: stars.width,
+          vertical: stars.height,
+        ).inflateRect(Offset.zero & size).shift(pose.offset),
+      );
+    }
+    if (allAngles) _addAllAngles(extent, outline, half);
+    final reserved = _reservedPadding(size);
+    return EdgeInsets.symmetric(
+      horizontal: math.max(reserved, extent.horizontal).ceilToDouble(),
+      vertical: math.max(reserved, extent.vertical).ceilToDouble(),
+    );
+  }
+
+  /// Makes room for [outline] at every angle that the controller can turn
+  /// the card to, in small steps.
+  void _addAllAngles(CardExtent extent, Rect outline, double half) {
+    final config = widget.tilt;
+    void add(Offset tilt, double spin, double spinX) {
+      final transform = TiltMath.transform(
+        tilt: tilt,
+        maxAngleRadians: config.maxAngleRadians,
+        perspective: config.perspective,
+        scale: math.max(config.hoverScale, 1),
+        spinRadians: spin * math.pi / 180,
+        spinXRadians: spinX * math.pi / 180,
+      );
+      for (final z in half > 0 ? [-half, half] : const [0.0]) {
+        extent.add(outline, transform, z: z);
+      }
+    }
+
+    final direction = widget.spin?.direction;
+    final overTheTop =
+        _spinX.value % 360 != 0 ||
+        direction == SpinDirection.vertical ||
+        direction == SpinDirection.both;
+    for (var y = -4; y <= 4; y++) {
+      if (y != 0 && config.axis == TiltAxis.horizontal) continue;
+      // A sideways tilt adds to the spin, which takes every value here.
+      for (var spin = 0.0; spin < 360; spin += 5) {
+        add(Offset(0, y / 4), spin, 0);
+      }
+      if (!overTheTop) continue;
+      for (var x = -2; x <= 2; x++) {
+        for (var spinX = 0.0; spinX < 360; spinX += 7.5) {
+          add(Offset(x / 2, y / 4), _spin.value, spinX);
+        }
+      }
+    }
+  }
+
+  /// The least room around a capture, which is enough for most cards.
+  double _reservedPadding(Size size) {
     // Room for corners lifted toward the viewer by the perspective.
     final scale = math.max(widget.tilt.hoverScale, 1.0);
     var pad = size.longestSide * (0.08 + widget.tilt.maxAngle / 300) * scale;
@@ -1271,8 +1836,6 @@ class _TiltShineCardState extends State<TiltShineCard>
     pad *= 1 + math.max(pivot.x.abs(), pivot.y.abs());
     final edge = widget.edge;
     if (edge != null) pad += edge.thickness * scale;
-    // Sides curled toward the viewer look larger.
-    if (widget.bend != null) pad += size.longestSide * 0.1;
     final shadow = widget.shadow;
     if (shadow != null) {
       pad = math.max(
@@ -1283,7 +1846,7 @@ class _TiltShineCardState extends State<TiltShineCard>
             shadow.maxShift * (widget.light == null ? 1 : 2),
       );
     }
-    return EdgeInsets.all(pad.ceilToDouble());
+    return pad;
   }
 
   // ---- Group ----
@@ -1343,11 +1906,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     _updating = true;
     switch (channel) {
       case GroupChannel.tilt:
-        final tilt = TiltMath.clampTilt(switch (widget.tilt.axis) {
-          TiltAxis.both => value,
-          TiltAxis.horizontal => Offset(value.dx, 0),
-          TiltAxis.vertical => Offset(0, value.dy),
-        });
+        final tilt = TiltMath.clampTilt(_onAxis(value));
         if (isBusy(channel) || _tilt.value != tilt) {
           _motion.stop();
           _springClock.stop();
@@ -1388,6 +1947,7 @@ class _TiltShineCardState extends State<TiltShineCard>
         if (widget.tilt.resetOnRelease) _level();
       case GroupChannel.spin:
         if (!(widget.spin?.snapToFace ?? true)) return;
+        _keyedSpin = null;
         for (final spin in [_spin, _spinX]) {
           spin.animateTo(
             TiltMath.nearestFace(spin.value),
@@ -1451,9 +2011,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     return Semantics(
       container: true,
       label: widget.semanticLabel,
-      customSemanticsActions: back == null
-          ? null
-          : {CustomSemanticsAction(label: widget.flipActionLabel): _flip},
+      customSemanticsActions: _semanticsActions,
       child: Focus(
         focusNode: widget.focusNode,
         autofocus: widget.autofocus && widget.focusable,
@@ -1462,7 +2020,7 @@ class _TiltShineCardState extends State<TiltShineCard>
         includeSemantics: widget.focusable,
         onKeyEvent: _onKey,
         onFocusChange: _onFocusChange,
-        child: card,
+        child: TiltQualityScope(quality: _quality, child: card),
       ),
     );
   }
@@ -1554,7 +2112,6 @@ class _TiltShineCardState extends State<TiltShineCard>
   }
 
   Widget _buildCard(Widget front, Widget? back) {
-    final config = widget.tilt;
     final pose = _pose();
     final frame = _frameWith(pose);
     final showsBack = frame.showsBack;
@@ -1629,17 +2186,7 @@ class _TiltShineCardState extends State<TiltShineCard>
       }
     }
 
-    // The glow of an animation lights the card up without growing it.
-    final scale = (1 + (config.hoverScale - 1) * _presence.value) * pose.scale;
-    final transform = TiltMath.transform(
-      tilt: frame.tilt,
-      maxAngleRadians: config.maxAngleRadians,
-      perspective: config.perspective,
-      scale: scale,
-      spinRadians: frame.spin * math.pi / 180,
-      spinXRadians: frame.spinX * math.pi / 180,
-    );
-
+    final transform = _transformFor(frame, pose);
     final bend = widget.bend;
     if (thick) {
       card = _buildThickCard(card, frame, transform, edge);
@@ -1648,7 +2195,7 @@ class _TiltShineCardState extends State<TiltShineCard>
         bend: bend,
         frame: frame,
         transform: transform,
-        alignment: config.pivot,
+        alignment: widget.tilt.pivot,
         shadow: widget.shadow == null ? null : _shadowDecoration(frame),
         child: card,
       );
@@ -1659,7 +2206,11 @@ class _TiltShineCardState extends State<TiltShineCard>
       card = _onGlass(
         frame,
         transform,
-        Transform(alignment: config.pivot, transform: transform, child: card),
+        Transform(
+          alignment: widget.tilt.pivot,
+          transform: transform,
+          child: card,
+        ),
       );
     }
     if (widget.animation == null && _animation == null) return card;
@@ -1714,15 +2265,31 @@ class _TiltShineCardState extends State<TiltShineCard>
           );
   }
 
-  Decoration _shadowDecoration(TiltFrame frame) {
+  Matrix4 _transformFor(TiltFrame frame, TiltPose pose) {
+    final config = widget.tilt;
+    return TiltMath.transform(
+      tilt: frame.tilt,
+      maxAngleRadians: config.maxAngleRadians,
+      perspective: config.perspective,
+      // The glow of an animation lights the card up without growing it.
+      scale: (1 + (config.hoverScale - 1) * _presence.value) * pose.scale,
+      spinRadians: frame.spin * math.pi / 180,
+      spinXRadians: frame.spinX * math.pi / 180,
+    );
+  }
+
+  /// The [TiltShineCard.shadow], which must be set.
+  BoxShadow _boxShadow(TiltFrame frame) {
     final light = widget.light;
-    final shadows = [
-      widget.shadow!.toBoxShadow(
-        light == null
-            ? frame.tilt
-            : TiltMath.clampTilt(frame.tilt + light.position),
-      ),
-    ];
+    return widget.shadow!.toBoxShadow(
+      light == null
+          ? frame.tilt
+          : TiltMath.clampTilt(frame.tilt + light.position),
+    );
+  }
+
+  Decoration _shadowDecoration(TiltFrame frame) {
+    final shadows = [_boxShadow(frame)];
     final shape = widget.shape;
     return shape == null
         ? BoxDecoration(borderRadius: widget.borderRadius, boxShadow: shadows)

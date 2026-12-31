@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../models/shine_config.dart';
+import '../models/tilt_quality.dart';
 import 'shine_layer.dart';
 import 'tilt_scope.dart';
 
@@ -9,7 +10,7 @@ import 'tilt_scope.dart';
 ///
 /// The child's own opaque pixels act as the mask: transparent areas stay
 /// untouched. Place it anywhere inside a [TiltShineCard]; it follows that
-/// card's tilt.
+/// card's tilt and its [TiltShineCard.quality].
 ///
 /// ```dart
 /// TiltShineCard(
@@ -51,15 +52,18 @@ class _TiltShineState extends State<TiltShine> {
     if (mounted) setState(() {});
   });
 
-  @override
-  void initState() {
-    super.initState();
-    _shine.update(widget.shine);
-  }
+  // What the stack was last given. `null` before the first build.
+  TiltQuality? _quality;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Also called on every frame that the card moves in.
+    final quality = TiltQualityScope.of(context);
+    if (quality != _quality) {
+      _quality = quality;
+      _shine.update(widget.shine, quality: quality);
+    }
     _shine.resolveImages(context);
   }
 
@@ -67,7 +71,7 @@ class _TiltShineState extends State<TiltShine> {
   void didUpdateWidget(TiltShine oldWidget) {
     super.didUpdateWidget(oldWidget);
     _shine
-      ..update(widget.shine)
+      ..update(widget.shine, quality: _quality ?? TiltQuality.high)
       ..resolveImages(context);
   }
 
