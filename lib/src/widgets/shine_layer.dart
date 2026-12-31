@@ -179,9 +179,11 @@ class _ShineSlot {
         effect is ShaderShineEffect &&
         ShaderPrograms.get(effect.programName) != null;
     final last = _lastShader;
+    final lastFrame = _lastFrame;
     if (last != null &&
         bounds == _lastBounds &&
-        frame == _lastFrame &&
+        lastFrame != null &&
+        sameSurface(frame, lastFrame) &&
         usesShader == _lastUsedShader &&
         config == _lastConfig) {
       return last;

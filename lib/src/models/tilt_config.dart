@@ -106,6 +106,10 @@ class TiltConfig {
   double get maxAngleRadians => maxAngle * 0.017453292519943295;
 
   /// Returns a copy with the given fields replaced.
+  ///
+  /// [clearReleaseSpring] resets [releaseSpring] to `null`, so the card
+  /// levels with [resetDuration] and [resetCurve] again; it wins over
+  /// [releaseSpring].
   TiltConfig copyWith({
     double? maxAngle,
     double? perspective,
@@ -120,6 +124,7 @@ class TiltConfig {
     Curve? resetCurve,
     bool? respectReducedMotion,
     SpringDescription? releaseSpring,
+    bool clearReleaseSpring = false,
     Alignment? pivot,
   }) {
     return TiltConfig(
@@ -135,7 +140,9 @@ class TiltConfig {
       resetDuration: resetDuration ?? this.resetDuration,
       resetCurve: resetCurve ?? this.resetCurve,
       respectReducedMotion: respectReducedMotion ?? this.respectReducedMotion,
-      releaseSpring: releaseSpring ?? this.releaseSpring,
+      releaseSpring: clearReleaseSpring
+          ? null
+          : (releaseSpring ?? this.releaseSpring),
       pivot: pivot ?? this.pivot,
     );
   }

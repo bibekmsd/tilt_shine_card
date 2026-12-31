@@ -3,9 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../models/light_config.dart';
+import '../models/tilt_quality.dart';
 import '../utils/tilt_math.dart';
 
 /// A snapshot of a card's tilt, handed to effects and descendants.
+///
+/// [scale], [offset], [opacity] and [sparkle] say what a `TiltAnimation`
+/// does to the card as a whole. They change neither how the card is turned
+/// nor how light falls on it, so when only they change, effects are not
+/// painted again and [TiltScope.of] does not rebuild its users unless asked.
 @immutable
 class TiltFrame {
   /// Creates a tilt snapshot.
@@ -17,6 +23,10 @@ class TiltFrame {
     this.spinX = 0,
     this.lighting,
     this.lightOffset = Offset.zero,
+    this.scale = 1,
+    this.offset = Offset.zero,
+    this.opacity = 1,
+    this.sparkle = 0,
   });
 
   /// A flat card that is not being interacted with.
@@ -46,6 +56,21 @@ class TiltFrame {
 
   /// How far an animation has moved the light, on the scale of [light].
   final Offset lightOffset;
+
+  /// How much an animation enlarges the card. Does not count
+  /// [TiltConfig.hoverScale], which follows the [presence].
+  final double scale;
+
+  /// How far an animation has moved the card on the screen, in logical
+  /// pixels.
+  final Offset offset;
+
+  /// The opacity an animation gives the card, from 0 to 1.
+  final double opacity;
+
+  /// Progress of an animation's burst of sparkles, from 0 to 1. Nothing is
+  /// drawn at either end.
+  final double sparkle;
 
   /// Whether the back face is currently facing the viewer, counting both the
   /// spin and the [tilt].
@@ -93,17 +118,26 @@ class TiltFrame {
   @override
   bool operator ==(Object other) =>
       other is TiltFrame &&
-      other.tilt == tilt &&
-      other.presence == presence &&
-      other.maxAngle == maxAngle &&
-      other.spin == spin &&
-      other.spinX == spinX &&
-      other.lighting == lighting &&
-      other.lightOffset == lightOffset;
+      sameSurface(this, other) &&
+      other.scale == scale &&
+      other.offset == offset &&
+      other.opacity == opacity &&
+      other.sparkle == sparkle;
 
   @override
-  int get hashCode =>
-      Object.hash(tilt, presence, maxAngle, spin, spinX, lighting, lightOffset);
+  int get hashCode => Object.hash(
+    tilt,
+    presence,
+    maxAngle,
+    spin,
+    spinX,
+    lighting,
+    lightOffset,
+    scale,
+    offset,
+    opacity,
+    sparkle,
+  );
 
   @override
   String toString() =>
@@ -111,6 +145,19 @@ class TiltFrame {
       'spin: ${spin.toStringAsFixed(1)}'
       '${spinX == 0 ? '' : ', spinX: ${spinX.toStringAsFixed(1)}'})';
 }
+
+/// Whether the surface of a card looks the same in [a] and [b]: turned and
+/// lit alike, even if an animation has moved, scaled or faded the card.
+///
+/// Not exported.
+bool sameSurface(TiltFrame a, TiltFrame b) =>
+    a.tilt == b.tilt &&
+    a.presence == b.presence &&
+    a.maxAngle == b.maxAngle &&
+    a.spin == b.spin &&
+    a.spinX == b.spinX &&
+    a.lighting == b.lighting &&
+    a.lightOffset == b.lightOffset;
 
 /// Exposes the enclosing card's [TiltFrame] to its descendants.
 ///
@@ -120,7 +167,7 @@ class TiltFrame {
 /// ```dart
 /// final frame = TiltScope.of(context);
 /// ```
-class TiltScope extends InheritedWidget {
+class TiltScope extends InheritedModel<bool> {
   /// Creates a scope. Usually created by [TiltShineCard] for you.
   const TiltScope({super.key, required this.frame, required super.child});
 
@@ -129,13 +176,50 @@ class TiltScope extends InheritedWidget {
 
   /// The nearest card's tilt, or [TiltFrame.zero] if there is none.
   /// Registers [context] to rebuild when the tilt changes.
-  static TiltFrame of(BuildContext context) =>
-      maybeOf(context) ?? TiltFrame.zero;
+  ///
+  /// Set [pose] if you use [TiltFrame.scale], [TiltFrame.offset],
+  /// [TiltFrame.opacity] or [TiltFrame.sparkle], to also rebuild when an
+  /// animation changes only those. Without it they may be out of date.
+  static TiltFrame of(BuildContext context, {bool pose = false}) =>
+      maybeOf(context, pose: pose) ?? TiltFrame.zero;
 
-  /// The nearest card's tilt, or `null` if there is none.
-  static TiltFrame? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<TiltScope>()?.frame;
+  /// The nearest card's tilt, or `null` if there is none. See [of].
+  static TiltFrame? maybeOf(BuildContext context, {bool pose = false}) =>
+      InheritedModel.inheritFrom<TiltScope>(context, aspect: pose)?.frame;
 
   @override
   bool updateShouldNotify(TiltScope oldWidget) => oldWidget.frame != frame;
+
+  // The aspects are the values of `pose` that dependents asked for.
+  @override
+  bool updateShouldNotifyDependent(
+    TiltScope oldWidget,
+    Set<bool> dependencies,
+  ) => dependencies.contains(true) || !sameSurface(oldWidget.frame, frame);
+}
+
+/// The quality that the enclosing card draws its shine with: never
+/// [TiltQuality.adaptive], but what that comes down to at the moment.
+///
+/// Separate from [TiltScope], so that reading it does not depend on the
+/// tilt. Not exported.
+class TiltQualityScope extends InheritedWidget {
+  /// Creates a scope.
+  const TiltQualityScope({
+    super.key,
+    required this.quality,
+    required super.child,
+  });
+
+  /// The quality in use.
+  final TiltQuality quality;
+
+  /// The quality of the nearest card, or [TiltQuality.high] without one.
+  static TiltQuality of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TiltQualityScope>()?.quality ??
+      TiltQuality.high;
+
+  @override
+  bool updateShouldNotify(TiltQualityScope oldWidget) =>
+      oldWidget.quality != quality;
 }

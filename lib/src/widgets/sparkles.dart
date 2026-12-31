@@ -23,6 +23,16 @@ class SparklePainter extends CustomPainter {
 
   static const int _count = 34;
 
+  /// How far the stars can reach beyond each side of a card of [size]: the
+  /// largest values that [paint] can come up with.
+  static Size overflow(Size size) {
+    final side = size.shortestSide;
+    return Size(
+      size.width * (1.5 * 1.15 - 1) / 2 + side * 0.055,
+      size.height * (1.5 * 1.15 - 1) / 2 + side * (0.055 + 0.08),
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (progress <= 0 || progress >= 1 || size.isEmpty) return;
