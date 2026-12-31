@@ -31,6 +31,7 @@ export 'src/effects/shine_effect.dart'
     show GlareEffect, MetallicEffect, NoShineEffect, ShineEffect;
 export 'src/models/card_events.dart' show CardHaptics, CardSide, HapticType;
 export 'src/models/card_shapes.dart' show PathCardBorder, PolygonCardBorder;
+export 'src/models/card_snapshot.dart' show CardSnapshot;
 export 'src/models/edge_config.dart' show EdgeConfig, EdgeTexture;
 export 'src/models/light_config.dart' show LightConfig;
 export 'src/models/material_maps.dart' show MaterialMaps;
