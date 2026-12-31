@@ -229,6 +229,7 @@ class TiltShineCard extends StatefulWidget {
   final ValueChanged<CardSide>? onSettle;
 
   /// Called when an [animation] that does not repeat has run to its end.
+  /// Not called for a [TiltAnimation.sequence] that ends in a loop.
   final VoidCallback? onAnimationEnd;
 
   @override
@@ -277,6 +278,12 @@ class _TiltShineCardState extends State<TiltShineCard>
   // Set while the animation was started with the controller's `play`.
   Completer<void>? _played;
   bool _fadesIn = false;
+  // Where in the animation its clock is at 0: after the introduction, once
+  // that has been shown.
+  Duration _poseStart = Duration.zero;
+  bool _introShown = false;
+  // Whether an interaction could stop the animation at the last tick.
+  bool _pausable = true;
   // The tilt the card had, or was moving to, when its animation ended.
   Offset _restTilt = Offset.zero;
   // Whether the widget's animation, if it does not repeat, has had its run.
@@ -325,6 +332,7 @@ class _TiltShineCardState extends State<TiltShineCard>
       ..addListener(_onMoved)
       ..addStatusListener(_onMotionStatus);
     _poseClock = AnimationController.unbounded(vsync: this)
+      ..addListener(_onPoseTick)
       ..addListener(_onMoved);
     _poseFade = AnimationController(
       vsync: this,
@@ -382,7 +390,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     _shine.resolveImages(context);
     _backShine.resolveImages(context);
     if (oldWidget.animation != widget.animation) {
-      _animationDone = false;
+      _animationDone = _introShown = false;
       // One started with `play` finishes first.
       if (_played == null) _stopAnimation();
     }
@@ -625,28 +633,34 @@ class _TiltShineCardState extends State<TiltShineCard>
         _animationDone) {
       return;
     }
-    if (animation.pauseOnInteraction &&
-        (_activePointer != null || _hovering || _spinning)) {
-      return;
-    }
+    final start = _introShown ? animation.introDuration : Duration.zero;
+    if (_held && animation.pausesAt(start)) return;
     if (!animation.repeat) _animationDone = true;
     _startAnimation(
       animation,
       once: !animation.repeat,
       delay: fadeIn ? _resumeDelay : animation.delay,
-      fadeIn: animation.repeat,
+      fadeIn: animation.repeat && (_introShown || !fadesItselfIn(animation)),
+      from: start,
     );
+    _introShown = true;
   }
+
+  /// Whether the user has hold of the card.
+  bool get _held => _activePointer != null || _hovering || _spinning;
 
   void _startAnimation(
     TiltAnimation animation, {
     required bool once,
     required Duration delay,
     required bool fadeIn,
+    Duration from = Duration.zero,
   }) {
     _animation = animation;
     _animating = true;
     _fadesIn = fadeIn;
+    _poseStart = from;
+    _pausable = true;
     _poseFade.value = 1;
     double seconds(Duration d) => d.inMicroseconds / 1e6;
     final start = -seconds(delay);
@@ -726,9 +740,24 @@ class _TiltShineCardState extends State<TiltShineCard>
 
   /// Called when the user takes hold of the card.
   void _interruptAnimation({bool settle = true}) {
-    if (_animating && _animation!.pauseOnInteraction) {
-      _stopAnimation(settle: settle);
-    }
+    if (_animating && _pausesNow) _stopAnimation(settle: settle);
+  }
+
+  /// The time into the animation. The clock counts its delay below 0.
+  Duration get _poseTime =>
+      _poseStart +
+      Duration(microseconds: (math.max(0.0, _poseClock.value) * 1e6).round());
+
+  bool get _pausesNow => _animation!.pausesAt(_poseTime, once: _played != null);
+
+  /// A part of the animation that an interaction does not stop may give way
+  /// to one that it does while the user still has hold of the card.
+  void _onPoseTick() {
+    if (!_animating) return;
+    final pausable = _pausesNow;
+    final changed = pausable && !_pausable;
+    _pausable = pausable;
+    if (changed && _held && !_frozen) _stopAnimation();
   }
 
   void _completePlayed() {
@@ -743,10 +772,7 @@ class _TiltShineCardState extends State<TiltShineCard>
     final animation = _animation;
     if (animation == null || _poseFade.value == 0) return TiltPose.rest;
     final elapsed = _poseClock.value;
-    final duration = animation.duration.inMicroseconds / 1e6;
-    var t = duration == 0 ? 1.0 : math.max(0.0, elapsed / duration);
-    if (t > 1) t = animation.repeat && _played == null ? t % 1 : 1;
-    final pose = animation.poseAt(t);
+    final pose = animation.poseAfter(_poseTime, once: _played != null);
     var weight = Curves.easeInOut.transform(_poseFade.value);
     if (_fadesIn) {
       final fadeIn = elapsed * 1000 / _fadeInDuration.inMilliseconds;

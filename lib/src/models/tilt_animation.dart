@@ -52,6 +52,43 @@ class TiltPose {
   /// is drawn at either end.
   final double sparkle;
 
+  /// This pose and [other] at once.
+  ///
+  /// Angles, offsets and movements of the light add up, scales and opacities
+  /// multiply, and the stronger [glow] wins. Of two bursts of sparkles, the
+  /// one further along shows, not counting one that has ended.
+  TiltPose combine(TiltPose other) => TiltPose(
+    tilt: tilt + other.tilt,
+    spin: spin + other.spin,
+    spinX: spinX + other.spinX,
+    scale: scale * other.scale,
+    offset: offset + other.offset,
+    light: light + other.light,
+    glow: math.max(glow, other.glow),
+    opacity: opacity * other.opacity,
+    sparkle: sparkle >= 1
+        ? other.sparkle
+        : other.sparkle >= 1
+        ? sparkle
+        : math.max(sparkle, other.sparkle),
+  );
+
+  /// This pose with everything but its spins, opacity and sparkles brought
+  /// closer to rest.
+  TiltPose _faded(double weight) => weight >= 1
+      ? this
+      : TiltPose(
+          tilt: tilt * weight,
+          spin: spin,
+          spinX: spinX,
+          scale: 1 + (scale - 1) * weight,
+          offset: offset * weight,
+          light: light * weight,
+          glow: glow * weight,
+          opacity: opacity,
+          sparkle: sparkle,
+        );
+
   @override
   bool operator ==(Object other) =>
       other is TiltPose &&
@@ -96,6 +133,19 @@ class TiltPose {
 /// Animations do not run while the platform's reduce-motion setting is on
 /// (unless [TiltConfig.respectReducedMotion] is false) or the card is
 /// frozen.
+///
+/// [sequence] and [parallel] put animations together, for example a [reveal]
+/// followed by a loop:
+///
+/// ```dart
+/// animation: const TiltAnimation.sequence([
+///   TiltAnimation.reveal(),
+///   TiltAnimation.parallel([
+///     TiltAnimation.float(),
+///     TiltAnimation.shineSweep(),
+///   ]),
+/// ])
+/// ```
 ///
 /// For your own, extend this class and implement [poseAt].
 @immutable
@@ -179,13 +229,56 @@ abstract class TiltAnimation {
     Duration delay,
   }) = _Celebrate;
 
-  /// How long one run takes.
+  /// Runs [children] one after the other.
+  ///
+  /// If the last one loops, the sequence stays with it: the ones before are
+  /// an introduction that plays once and does not come back after the user
+  /// has touched the card. Looping children elsewhere run once each, and
+  /// fade in and out so that nothing jumps.
+  ///
+  /// With [repeat], the whole sequence starts over at its end, and the last
+  /// child runs once like the others.
+  ///
+  /// Each child waits for its own [TiltAnimation.delay] when its turn comes.
+  /// While [pauseOnInteraction] is true, the child that is running decides
+  /// whether touching the card stops the sequence, so a [reveal] in it runs
+  /// to its end; false keeps the whole sequence going.
+  const factory TiltAnimation.sequence(
+    List<TiltAnimation> children, {
+    bool repeat,
+    bool pauseOnInteraction,
+    Duration delay,
+  }) = _Sequence;
+
+  /// Runs [children] at the same time, and combines their poses as
+  /// [TiltPose.combine] does.
+  ///
+  /// Looping children keep their own [duration] each, so they drift apart
+  /// and none jumps when another starts over. If no child loops, it ends
+  /// with the longest one.
+  ///
+  /// Each child starts after its own [TiltAnimation.delay]. While
+  /// [pauseOnInteraction] is true, touching the card stops the animation
+  /// unless a child is running that does not allow it; false keeps it going.
+  const factory TiltAnimation.parallel(
+    List<TiltAnimation> children, {
+    bool pauseOnInteraction,
+    Duration delay,
+  }) = _Parallel;
+
+  /// The card at rest for [duration], as a gap in a [sequence].
+  const factory TiltAnimation.pause(Duration duration) = _Pause;
+
+  /// How long one run takes. For a [sequence] or [parallel] with looping
+  /// children, how long it takes until each has run once.
   final Duration duration;
 
   /// Whether to start over at the end. The pose at 1 should then equal the
   /// pose at 0; whole turns of spin count as equal.
   ///
   /// An animation that does not repeat should end at [TiltPose.rest].
+  ///
+  /// True for a [sequence] or [parallel] that goes on for ever.
   final bool repeat;
 
   /// Whether touching, hovering or swiping the card stops the animation. A
@@ -197,6 +290,29 @@ abstract class TiltAnimation {
 
   /// The pose at [t], from 0 to 1.
   TiltPose poseAt(double t);
+
+  /// The pose at a time [elapsed] after the [delay]. This is what cards use.
+  ///
+  /// By default it goes through [poseAt] once every [duration] if the
+  /// animation repeats, and otherwise stays at its end. With [once], it does
+  /// not start over even if it repeats: `TiltShineController.play` passes
+  /// that. Override it for a movement that is not one repeated run.
+  TiltPose poseAfter(Duration elapsed, {bool once = false}) {
+    if (duration <= Duration.zero) return poseAt(1);
+    var t = math.max(0.0, elapsed.inMicroseconds / duration.inMicroseconds);
+    if (t > 1) t = repeat && !once ? t % 1 : 1;
+    return poseAt(t);
+  }
+
+  /// How much of the start is not repeated. When the card resumes an
+  /// animation, after an interaction for example, it starts from here.
+  ///
+  /// Only a [sequence] or [parallel] has such an introduction by default.
+  Duration get introDuration => Duration.zero;
+
+  /// Whether an interaction stops the animation at the time [elapsed]. By
+  /// default, [pauseOnInteraction].
+  bool pausesAt(Duration elapsed, {bool once = false}) => pauseOnInteraction;
 
   /// Values besides the fields above that make two animations of the same
   /// class different. Override it if your subclass has fields: a card
@@ -398,4 +514,183 @@ class _Celebrate extends TiltAnimation {
 
   @override
   List<Object?> get props => [turns];
+}
+
+class _Pause extends TiltAnimation {
+  const _Pause(Duration duration) : super(duration: duration, repeat: false);
+
+  @override
+  TiltPose poseAt(double t) => TiltPose.rest;
+}
+
+/// Whether [animation] fades its looping parts in by itself, so the card
+/// need not. Not exported.
+bool fadesItselfIn(TiltAnimation animation) => animation is _Composition;
+
+/// An animation made of others. Its fields other than the delay follow from
+/// [children].
+abstract class _Composition extends TiltAnimation {
+  const _Composition(
+    this.children, {
+    required super.pauseOnInteraction,
+    required super.delay,
+  }) : super(duration: Duration.zero);
+
+  final List<TiltAnimation> children;
+
+  @override
+  Duration get duration;
+
+  @override
+  bool get repeat;
+
+  @override
+  TiltPose poseAt(double t) => poseAfter(duration * t, once: true);
+
+  static const Duration _fade = Duration(milliseconds: 700);
+
+  /// The length of one run of [child], with its delay.
+  static Duration lengthOf(TiltAnimation child) => child.delay + child.duration;
+
+  /// The pose of [child] at the time [elapsed] since its turn came, before
+  /// its delay.
+  ///
+  /// A looping child may be anywhere at its start, so it fades in, and out
+  /// again if it runs only once. Compositions do that for their children.
+  static TiltPose poseOf(
+    TiltAnimation child,
+    Duration elapsed, {
+    required bool once,
+  }) {
+    final time = elapsed - child.delay;
+    final pose = child.poseAfter(time, once: once);
+    if (!child.repeat || child is _Composition) return pose;
+    final length = child.duration.inMicroseconds;
+    if (length <= 0) return pose;
+    final fade = math.min(_fade.inMicroseconds, length / 3);
+    final now = time.inMicroseconds;
+    final left = once ? math.min(now, length - now) : now;
+    return pose._faded(
+      Curves.easeInOut.transform((left / fade).clamp(0.0, 1.0)),
+    );
+  }
+
+  @override
+  List<Object?> get props => children;
+}
+
+class _Sequence extends _Composition {
+  const _Sequence(
+    super.children, {
+    bool repeat = false,
+    super.pauseOnInteraction = true,
+    super.delay = Duration.zero,
+  }) : _loops = repeat;
+
+  /// Whether the whole sequence starts over, not only its last child.
+  final bool _loops;
+
+  @override
+  Duration get duration => children.fold(
+    Duration.zero,
+    (sum, child) => sum + _Composition.lengthOf(child),
+  );
+
+  @override
+  bool get repeat => _loops
+      ? duration > Duration.zero
+      : children.isNotEmpty && children.last.repeat;
+
+  @override
+  Duration get introDuration {
+    if (_loops || !repeat) return Duration.zero;
+    final last = children.last;
+    return duration - last.duration + last.introDuration;
+  }
+
+  /// The child whose turn it is at [elapsed], the time since its turn came,
+  /// and whether it runs only once.
+  (TiltAnimation, Duration, bool) _childAt(
+    Duration elapsed, {
+    required bool once,
+  }) {
+    var time = elapsed;
+    if (_loops && !once && time > Duration.zero) {
+      final length = duration.inMicroseconds;
+      if (length > 0) {
+        time = Duration(microseconds: time.inMicroseconds % length);
+      }
+    }
+    for (var i = 0; i < children.length - 1; i++) {
+      final length = _Composition.lengthOf(children[i]);
+      if (time < length) return (children[i], time, true);
+      time -= length;
+    }
+    return (children.last, time, once || _loops);
+  }
+
+  @override
+  TiltPose poseAfter(Duration elapsed, {bool once = false}) {
+    if (children.isEmpty) return TiltPose.rest;
+    final (child, time, childOnce) = _childAt(elapsed, once: once);
+    return _Composition.poseOf(child, time, once: childOnce);
+  }
+
+  @override
+  bool pausesAt(Duration elapsed, {bool once = false}) {
+    if (!pauseOnInteraction || children.isEmpty) return pauseOnInteraction;
+    final (child, time, childOnce) = _childAt(elapsed, once: once);
+    return child.pausesAt(time - child.delay, once: childOnce);
+  }
+
+  @override
+  List<Object?> get props => [_loops, ...children];
+}
+
+class _Parallel extends _Composition {
+  const _Parallel(
+    super.children, {
+    super.pauseOnInteraction = true,
+    super.delay = Duration.zero,
+  });
+
+  @override
+  Duration get duration => children.fold(Duration.zero, (longest, child) {
+    final length = _Composition.lengthOf(child);
+    return length > longest ? length : longest;
+  });
+
+  @override
+  bool get repeat => children.any((child) => child.repeat);
+
+  @override
+  Duration get introDuration {
+    var intro = Duration.zero;
+    if (!repeat) return intro;
+    for (final child in children) {
+      final end = !child.repeat
+          ? _Composition.lengthOf(child)
+          : child.introDuration > Duration.zero
+          ? child.delay + child.introDuration
+          : Duration.zero;
+      if (end > intro) intro = end;
+    }
+    return intro;
+  }
+
+  @override
+  TiltPose poseAfter(Duration elapsed, {bool once = false}) => children.fold(
+    TiltPose.rest,
+    (pose, child) =>
+        pose.combine(_Composition.poseOf(child, elapsed, once: once)),
+  );
+
+  @override
+  bool pausesAt(Duration elapsed, {bool once = false}) =>
+      pauseOnInteraction &&
+      children.every((child) {
+        final running =
+            (child.repeat && !once) || elapsed < _Composition.lengthOf(child);
+        return !running || child.pausesAt(elapsed - child.delay, once: once);
+      });
 }
